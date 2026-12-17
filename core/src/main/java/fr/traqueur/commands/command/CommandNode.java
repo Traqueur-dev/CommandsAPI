@@ -32,12 +32,13 @@ public final class CommandNode<S> {
     private final CommandExecutor<S> executor;
     private final List<CommandNode<S>> children;
     private final boolean async;
+    private final LabelPolicy labelPolicy;
     private final Metadata metadata;
 
     CommandNode(String name, List<String> aliases, String description, String usage, String permission,
                 List<Requirement<S>> requirements, Class<? extends S> senderType, List<Parameter<?>> parameters,
                 Map<String, SuggestionProvider<S>> suggestions, CommandExecutor<S> executor,
-                List<CommandNode<S>> children, boolean async, Metadata metadata) {
+                List<CommandNode<S>> children, boolean async, LabelPolicy labelPolicy, Metadata metadata) {
         this.name = name;
         this.aliases = List.copyOf(aliases);
         this.description = description;
@@ -50,6 +51,7 @@ public final class CommandNode<S> {
         this.executor = executor;
         this.children = List.copyOf(children);
         this.async = async;
+        this.labelPolicy = labelPolicy;
         this.metadata = metadata;
     }
 
@@ -211,6 +213,15 @@ public final class CommandNode<S> {
      */
     public boolean isAsync() {
         return async;
+    }
+
+    /**
+     * Returns what happens when the label of this command is already used.
+     *
+     * @return the label policy
+     */
+    public LabelPolicy labelPolicy() {
+        return labelPolicy;
     }
 
     /**

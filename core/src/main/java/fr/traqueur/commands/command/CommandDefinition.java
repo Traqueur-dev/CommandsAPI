@@ -261,6 +261,13 @@ public abstract class CommandDefinition<S> {
     }
 
     /**
+     * Takes the label of the command even if another plugin or the host already uses it.
+     */
+    protected final void takeOverLabel() {
+        builder.takeOverLabel();
+    }
+
+    /**
      * Attaches a metadata value to the command.
      *
      * @param key   the key

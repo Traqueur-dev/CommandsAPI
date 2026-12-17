@@ -39,6 +39,7 @@ public final class CommandBuilder<S> {
     private CommandExecutor<S> executor;
     private final List<Function<String, CommandNode<S>>> children = new ArrayList<>();
     private boolean async;
+    private LabelPolicy labelPolicy = LabelPolicy.KEEP_EXISTING;
     private Metadata metadata = Metadata.empty();
 
     CommandBuilder(String name) {
@@ -216,6 +217,17 @@ public final class CommandBuilder<S> {
     }
 
     /**
+     * Takes the label of the command even if another plugin or the host already uses it; the library gives
+     * it back when the command is unregistered. Only meaningful on a root command.
+     *
+     * @return this builder
+     */
+    public CommandBuilder<S> takeOverLabel() {
+        this.labelPolicy = LabelPolicy.TAKE_OVER;
+        return this;
+    }
+
+    /**
      * Attaches a metadata value to the command.
      *
      * @param key   the key
@@ -251,7 +263,7 @@ public final class CommandBuilder<S> {
             throw new InvalidCommandException(path, "it has neither an executor nor subcommands");
         }
         return new CommandNode<>(name, aliases, description, usage, permission, requirements, senderType,
-                parameters, suggestions, executor, nodes, async, metadata);
+                parameters, suggestions, executor, nodes, async, labelPolicy, metadata);
     }
 
     private void checkAliases(String path) {
