@@ -1,6 +1,16 @@
+// The Velocity bridge of addon-brigadier: compiled against the addon, packed in the same jar, and loaded by
+// reflection when a manager installs the addon. The addon is not a dependency of the jar.
+val brigadier: SourceSet by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
+}
+
 dependencies {
     api(project(":core"))
     compileOnly("com.velocitypowered:velocity-api:4.4.1")
+    "brigadierCompileOnly"(project(":addon-brigadier"))
+    // The tests run the addon on the Brigadier of Velocity (its fork), not on Mojang's
+    testImplementation(brigadier.output)
+    testImplementation(project(":addon-brigadier"))
     testImplementation("com.velocitypowered:velocity-api:4.4.1")
     testImplementation(project(":platform-tck"))
 }
@@ -20,7 +30,10 @@ tasks.named<Test>("test") {
 tasks.named<Javadoc>("javadoc") {
     javadocTool = javaToolchains.javadocToolFor { languageVersion = java25 }
 }
-listOf("compileClasspath", "testCompileClasspath", "testRuntimeClasspath").forEach {
+tasks.jar { from(brigadier.output) }
+tasks.named<Jar>("sourcesJar") { from(brigadier.allSource) }
+
+listOf("compileClasspath", brigadier.compileClasspathConfigurationName, "testCompileClasspath", "testRuntimeClasspath").forEach {
     configurations.named(it) {
         attributes { attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, java25.asInt()) }
     }

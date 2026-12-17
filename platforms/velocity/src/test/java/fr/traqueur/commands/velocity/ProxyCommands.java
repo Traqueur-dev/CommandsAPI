@@ -1,13 +1,18 @@
 package fr.traqueur.commands.velocity;
 
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.tree.CommandNode;
+import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.velocitypowered.api.command.BrigadierCommand;
 import com.velocitypowered.api.command.Command;
 import com.velocitypowered.api.command.CommandManager;
 import com.velocitypowered.api.command.CommandMeta;
 import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.RawCommand;
+import net.kyori.adventure.text.Component;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -29,6 +34,7 @@ final class ProxyCommands implements CommandManager {
     }
 
     private final Map<String, Registered> labels = new ConcurrentHashMap<>();
+    private CommandDispatcher<CommandSource> brigadier = new CommandDispatcher<>();
 
     @Override
     public CommandMeta.Builder metaBuilder(String alias) {
@@ -80,17 +86,45 @@ final class ProxyCommands implements CommandManager {
 
     @Override
     public void register(CommandMeta meta, Command command) {
+        if (command instanceof BrigadierCommand brigadierCommand && meta.getAliases().stream()
+                .anyMatch(alias -> !alias.equals(brigadierCommand.getNode().getLiteral()))) {
+            throw new IllegalArgumentException("The bridge registers each label with a node of that name");
+        }
         meta.getAliases().forEach(alias -> labels.put(alias, new Registered(meta, command)));
+        rebuild();
     }
 
     @Override
     public void unregister(String alias) {
         labels.remove(alias.toLowerCase(Locale.ROOT));
+        rebuild();
     }
 
     @Override
     public void unregister(CommandMeta meta) {
         labels.values().removeIf(registered -> registered.meta() == meta);
+        rebuild();
+    }
+
+    /** The proxy's Brigadier tree: the nodes of the Brigadier commands. */
+    private void rebuild() {
+        CommandDispatcher<CommandSource> fresh = new CommandDispatcher<>();
+        labels.values().forEach(registered -> {
+            if (registered.command() instanceof BrigadierCommand command) {
+                fresh.getRoot().addChild(command.getNode());
+            }
+        });
+        brigadier = fresh;
+    }
+
+    Command command(String alias) {
+        Registered registered = labels.get(alias);
+        return registered == null ? null : registered.command();
+    }
+
+    LiteralCommandNode<CommandSource> node(String alias) {
+        Registered registered = labels.get(alias);
+        return registered != null && registered.command() instanceof BrigadierCommand command ? command.getNode() : null;
     }
 
     @Override
@@ -117,6 +151,10 @@ final class ProxyCommands implements CommandManager {
                     .filter(label -> label.startsWith(line.toLowerCase(Locale.ROOT))).sorted().toList());
         }
         Registered registered = labels.get(line.substring(0, space).toLowerCase(Locale.ROOT));
+        if (registered != null && registered.command() instanceof BrigadierCommand) {
+            return CompletableFuture.completedFuture(brigadier.getCompletionSuggestions(brigadier.parse(line, source))
+                    .join().getList().stream().map(Suggestion::getText).toList());
+        }
         if (registered == null || !(registered.command() instanceof RawCommand raw)) {
             return CompletableFuture.completedFuture(List.of());
         }
@@ -132,12 +170,12 @@ final class ProxyCommands implements CommandManager {
     @Override
     @SuppressWarnings("deprecation")
     public void register(BrigadierCommand command) {
-        throw new UnsupportedOperationException("Brigadier commands are not used by the platform");
+        throw new UnsupportedOperationException("The bridge registers each label with its own meta");
     }
 
     @Override
     public CommandMeta.Builder metaBuilder(BrigadierCommand command) {
-        throw new UnsupportedOperationException("Brigadier commands are not used by the platform");
+        throw new UnsupportedOperationException("The bridge builds its metas from the labels");
     }
 
     @Override
@@ -165,6 +203,15 @@ final class ProxyCommands implements CommandManager {
         int space = line.indexOf(' ');
         String alias = space < 0 ? line : line.substring(0, space);
         Registered registered = labels.get(alias.toLowerCase(Locale.ROOT));
+        if (registered != null && registered.command() instanceof BrigadierCommand) {
+            // Velocity answers a Brigadier error with its message
+            try {
+                brigadier.execute(line, source);
+            } catch (CommandSyntaxException e) {
+                source.sendMessage(Component.text("brigadier: " + e.getRawMessage().getString()));
+            }
+            return true;
+        }
         if (registered == null || !(registered.command() instanceof RawCommand raw)) {
             return false;
         }

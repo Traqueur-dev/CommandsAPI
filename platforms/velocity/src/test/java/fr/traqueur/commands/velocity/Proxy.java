@@ -9,6 +9,7 @@ import com.velocitypowered.api.scheduler.Scheduler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -54,6 +55,10 @@ final class Proxy {
     }
 
     /** Registers a command of another plugin under a label. */
+    List<String> suggest(CommandSource source, String line) {
+        return commands.offerSuggestions(source, line).join();
+    }
+
     Command registerForeign(String label) {
         RawCommand command = invocation -> {
         };

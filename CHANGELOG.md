@@ -27,6 +27,9 @@ A rewrite. The migration guide from 5.x comes with the release.
   who holds a label: a label another command holds stays with it. Without the addon, or on Spigot,
   the commands go to the command map. Neither the Paper API nor the addon is a dependency of
   `platform-bukkit`.
+- On Velocity, `VelocityCommands.builder(plugin, proxy, logger).install(Brigadier.addon())`
+  registers each label as a Brigadier command of the proxy, under the same label rules as without
+  the addon. The addon is not a dependency of `platform-velocity`.
 - `platform-bukkit` compiles against the Spigot 26.3 API, still for Java 21: it runs on the servers
   from 1.20.5 on. Its tests run on Paper 26.3 with MockBukkit, on Java 25.
 - `platform-velocity` on the 6.0 core (package `fr.traqueur.commands.velocity`):

@@ -6,12 +6,14 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import fr.traqueur.commands.argument.ArgumentTypeRegistry;
 import fr.traqueur.commands.message.MessageSource;
+import fr.traqueur.commands.spi.Capabilities;
 import fr.traqueur.commands.spi.CommandRegistrar;
 import fr.traqueur.commands.spi.ExecutionScheduler;
 import fr.traqueur.commands.spi.MessageSink;
 import fr.traqueur.commands.spi.Platform;
 import fr.traqueur.commands.spi.PlatformLogger;
 import fr.traqueur.commands.spi.SenderAccess;
+import fr.traqueur.commands.velocity.internal.BrigadierBridges;
 import fr.traqueur.commands.velocity.internal.PlayerType;
 import fr.traqueur.commands.velocity.internal.ProxyRegistrar;
 import fr.traqueur.commands.velocity.internal.ProxySenders;
@@ -36,6 +38,7 @@ public final class VelocityPlatform implements Platform<CommandSource> {
     private final ProxyServer proxy;
     private final PlatformLogger logger;
     private final ProxyRegistrar registrar;
+    private final Capabilities capabilities;
     private final SenderAccess<CommandSource> senders = new ProxySenders();
 
     /**
@@ -50,6 +53,7 @@ public final class VelocityPlatform implements Platform<CommandSource> {
         this.proxy = Objects.requireNonNull(proxy, "proxy");
         this.logger = adapt(Objects.requireNonNull(logger, "logger"));
         this.registrar = new ProxyRegistrar(plugin, proxy.getCommandManager(), this.logger);
+        this.capabilities = BrigadierBridges.capabilities(plugin, proxy.getCommandManager(), this.logger);
     }
 
     @Override
@@ -113,5 +117,17 @@ public final class VelocityPlatform implements Platform<CommandSource> {
                 logger.error(message, cause);
             }
         };
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The bridge of addon-brigadier: a manager that installs {@code Brigadier.addon()} registers its commands as
+     * Brigadier commands, which the proxy sends to the clients. The labels follow the same rule as without it.
+     * </p>
+     */
+    @Override
+    public Capabilities capabilities() {
+        return capabilities;
     }
 }

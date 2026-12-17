@@ -4,7 +4,6 @@ import com.velocitypowered.api.command.CommandManager;
 import com.velocitypowered.api.command.CommandMeta;
 import com.velocitypowered.api.command.CommandSource;
 import fr.traqueur.commands.command.CommandNode;
-import fr.traqueur.commands.command.LabelPolicy;
 import fr.traqueur.commands.spi.CommandRegistrar;
 import fr.traqueur.commands.spi.Dispatcher;
 import fr.traqueur.commands.spi.PlatformLogger;
@@ -15,9 +14,7 @@ import java.util.Objects;
 /**
  * Registers the root commands in the proxy's command manager.
  *
- * <p>Velocity replaces the command of a label registered again, and has no prefixed labels: a label in use is
- * left out of the registration, unless the command takes it over. Velocity cannot give a taken label back, as its
- * API does not hand out the command it replaces: the label stays free when the command is unregistered.</p>
+ * <p>The labels follow {@link ProxyLabels}: a label in use is left out, unless the command takes it over.</p>
  */
 public final class ProxyRegistrar implements CommandRegistrar<CommandSource> {
 
@@ -40,24 +37,8 @@ public final class ProxyRegistrar implements CommandRegistrar<CommandSource> {
 
     @Override
     public Registration register(CommandNode<CommandSource> root, Dispatcher<CommandSource> dispatcher) {
-        boolean takeOver = root.labelPolicy() == LabelPolicy.TAKE_OVER;
-        List<String> labels = root.labels().stream()
-                .filter(label -> {
-                    if (!commands.hasCommand(label)) {
-                        return true;
-                    }
-                    if (takeOver) {
-                        logger.warn("The label '" + label + "' is taken over from another command:"
-                                + " Velocity cannot give it back when the command is unregistered.");
-                        return true;
-                    }
-                    logger.warn("The label '" + label + "' is already used by another command, which keeps it."
-                            + " Use takeOverLabel() to take the label.");
-                    return false;
-                })
-                .toList();
+        List<String> labels = ProxyLabels.available(root, commands, logger);
         if (labels.isEmpty()) {
-            logger.warn("The command '" + root.name() + "' is not registered: all its labels are in use.");
             return () -> {
             };
         }
