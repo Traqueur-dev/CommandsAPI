@@ -5,10 +5,12 @@ import fr.traqueur.commands.bukkit.internal.BukkitSenders;
 import fr.traqueur.commands.bukkit.internal.CommandMapAccess;
 import fr.traqueur.commands.bukkit.internal.CommandMapRegistrar;
 import fr.traqueur.commands.bukkit.internal.OfflinePlayerType;
+import fr.traqueur.commands.bukkit.internal.PaperBridges;
 import fr.traqueur.commands.bukkit.internal.PlayerType;
 import fr.traqueur.commands.bukkit.internal.ServerThreads;
 import fr.traqueur.commands.bukkit.internal.WorldType;
 import fr.traqueur.commands.message.MessageSource;
+import fr.traqueur.commands.spi.Capabilities;
 import fr.traqueur.commands.spi.CommandRegistrar;
 import fr.traqueur.commands.spi.ExecutionScheduler;
 import fr.traqueur.commands.spi.MessageSink;
@@ -39,6 +41,7 @@ public final class BukkitPlatform implements Platform<CommandSender> {
     private final CommandMapRegistrar registrar;
     private final ExecutionScheduler scheduler;
     private final SenderAccess<CommandSender> senders = new BukkitSenders();
+    private final Capabilities capabilities;
 
     /**
      * Creates the platform of a plugin.
@@ -54,6 +57,7 @@ public final class BukkitPlatform implements Platform<CommandSender> {
         this.scheduler = threads.async();
         this.registrar = new CommandMapRegistrar(plugin, CommandMapAccess.of(plugin.getServer()), logger,
                 threads::updateCommands);
+        this.capabilities = PaperBridges.capabilities(plugin, logger, threads::updateCommands);
     }
 
     @Override
@@ -100,6 +104,20 @@ public final class BukkitPlatform implements Platform<CommandSender> {
     }
 
     /** The English texts of the {@link BukkitMessageKeys}. */
+    /**
+     * {@inheritDoc}
+     * <p>
+     * On Paper, the bridge of addon-brigadier: a manager that installs {@code Brigadier.addon()} hands its commands
+     * to Paper as Brigadier nodes, with the vanilla types for players and worlds. Paper builds its command tree
+     * once the plugins are enabled and on each {@code /minecraft:reload}: register the commands in
+     * {@code onEnable}. A label another command holds stays with it, whatever the label policy.
+     * </p>
+     */
+    @Override
+    public Capabilities capabilities() {
+        return capabilities;
+    }
+
     @Override
     public MessageSource texts() {
         return TEXTS;

@@ -153,11 +153,6 @@ configure(subprojects.filter { it.name in publishedModules }) {
 // - a platform depends on core and on addons, never on another platform;
 // - nothing depends on an example.
 // A class-level check (host APIs, internal packages) comes with the 6.0 core.
-val transitionalPlatformLinks = setOf(
-    // Removed when the Paper code moves into platform-bukkit and addon-brigadier
-    "platform-paper" to "platform-bukkit",
-)
-
 fun moduleKind(name: String) = when {
     name == "core" -> "core"
     name == "bom" -> "bom"
@@ -176,7 +171,11 @@ gradle.projectsEvaluated {
         }
         if (fromKind == "bom") return@forEach
         from.configurations
-            .filter { it.name in setOf("api", "implementation", "compileOnly", "runtimeOnly") }
+            // The dependencies of every source set but the tests, such as the paper source set of platform-bukkit
+            .filter { conf ->
+                !conf.name.startsWith("test") &&
+                    listOf("api", "implementation", "compileOnly", "runtimeOnly").any { conf.name.equals(it, ignoreCase = true) || conf.name.endsWith(it.replaceFirstChar(Char::uppercase)) }
+            }
             .flatMap { it.dependencies.withType<ProjectDependency>() }
             .map { it.path.removePrefix(":") }
             .distinct()
@@ -185,7 +184,7 @@ gradle.projectsEvaluated {
                 val allowed = when (fromKind) {
                     "core" -> false
                     "addon" -> toKind == "core"
-                    "platform" -> toKind == "core" || toKind == "addon" || (from.name to to) in transitionalPlatformLinks
+                    "platform" -> toKind == "core" || toKind == "addon"
                     "example" -> toKind != "example"
                     else -> false
                 }

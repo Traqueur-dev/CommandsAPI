@@ -4,8 +4,19 @@ plugins {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
-    implementation(project(":platform-paper"))
+    compileOnly("io.papermc.paper:paper-api:26.3.build.277-stable")
+    implementation(project(":platform-bukkit"))
+    implementation(project(":addon-brigadier"))
+}
+
+// Paper 26.3 runs on Java 25
+val java25 = JavaLanguageVersion.of(25)
+tasks.withType<JavaCompile>().configureEach {
+    javaCompiler = javaToolchains.compilerFor { languageVersion = java25 }
+    options.release = java25.asInt()
+}
+configurations.named("compileClasspath") {
+    attributes { attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, java25.asInt()) }
 }
 
 tasks.processResources {
@@ -15,12 +26,10 @@ tasks.processResources {
 }
 
 tasks.shadowJar {
-    // Paper provides the Spigot API platform-bukkit compiles against
-    dependencies { exclude(dependency("org.spigotmc:spigot-api")) }
     relocate("fr.traqueur.commands", "fr.traqueur.papertest.api.commands")
 }
 
 // ./gradlew :example-paper-plugin:runServer starts a server with the plugin
 tasks.runServer {
-    minecraftVersion("1.21.4")
+    minecraftVersion("26.3")
 }

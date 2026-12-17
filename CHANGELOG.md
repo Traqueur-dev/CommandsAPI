@@ -19,6 +19,14 @@ A rewrite. The migration guide from 5.x comes with the release.
 - Bukkit types for `Player` (exact name, hidden players left out), `OfflinePlayer` (players known
   to the server, never looked up online) and `World`; requirements `BukkitRequirements.inWorld`
   and `inZone`. Their texts are keys of `BukkitMessageKeys`.
+- On Paper, `BukkitCommands.builder(plugin).install(Brigadier.addon())` hands the commands to
+  Paper as Brigadier nodes: players and worlds are vanilla arguments (a player is a single-player
+  selector, and a player hidden from the sender is not found). Paper builds its command tree once
+  the plugins are enabled and on each `/minecraft:reload`: a command whose label is new after that
+  answers from the next reload, and an unregistered command stays hidden until then. Paper decides
+  who holds a label: a label another command holds stays with it. Without the addon, or on Spigot,
+  the commands go to the command map. Neither the Paper API nor the addon is a dependency of
+  `platform-bukkit`.
 - `platform-bukkit` compiles against the Spigot 26.3 API, still for Java 21: it runs on the servers
   from 1.20.5 on. Its tests run on Paper 26.3 with MockBukkit, on Java 25.
 - `platform-velocity` on the 6.0 core (package `fr.traqueur.commands.velocity`):
@@ -34,7 +42,8 @@ A rewrite. The migration guide from 5.x comes with the release.
   cannot use is hidden and answers as unknown, and a platform can give a type of its own a native
   node (`NativeArgument`) whose resolved value reaches the command. In `MessageMode.LIBRARY` each
   command takes the rest of the line and the library answers with its own messages, as on a
-  command map. Both modes run behind `execute … run`.
+  command map. Both modes run behind `execute … run`. A node a host keeps after its command is
+  unregistered hides itself, and shows again if the command comes back.
 - A platform suite harness installs addons on the manager of each scenario
   (`TckHarness#configure`). The order of the suggestions is the host's: the suite compares them
   as a set.
@@ -55,6 +64,8 @@ A rewrite. The migration guide from 5.x comes with the release.
 
 - The 5.x Velocity API (`CommandManager`, `Command`, `VelocityExecutor`, `VelocitySenderResolver`
   of `fr.traqueur.commands.velocity`): `platform-velocity` no longer depends on `addon-adventure`.
+- `platform-paper` and the 5.x Bukkit API (package `fr.traqueur.commands.spigot`): Paper is
+  `platform-bukkit` with `addon-brigadier`.
 - `Updater` and its settings: Maven Central and dependency tools report new versions.
 
 ## 5.7.0

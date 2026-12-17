@@ -14,6 +14,7 @@ import fr.traqueur.commands.spi.Dispatcher;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 
 /**
  * The tree of {@link fr.traqueur.commands.brigadier.MessageMode#LIBRARY}: the literal of the command, then the
@@ -39,8 +40,9 @@ final class LibraryTree<S, C> {
         this.dispatcher = dispatcher;
     }
 
-    LiteralCommandNode<C> build(CommandNode<S> root) {
+    LiteralCommandNode<C> build(CommandNode<S> root, BooleanSupplier held) {
         return LiteralArgumentBuilder.<C>literal(root.name())
+                .requires(source -> held.getAsBoolean())
                 .executes(this::run)
                 .then(RequiredArgumentBuilder.<C, String>argument(ARGUMENTS, StringArgumentType.greedyString())
                         .suggests(this::suggest)

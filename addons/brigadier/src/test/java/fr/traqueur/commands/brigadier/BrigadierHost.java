@@ -25,6 +25,8 @@ final class BrigadierHost implements BrigadierBridge<Sender, Source> {
     private final Map<fr.traqueur.commands.argument.ArgumentType<Sender, ?>, NativeArgument<Source>> natives = new HashMap<>();
     private CommandDispatcher<Source> dispatcher = new CommandDispatcher<>();
     private boolean execute;
+    /** Keeps the nodes of the unregistered commands, as Paper does until it rebuilds its tree. */
+    boolean keepsNodes;
     int refreshes;
 
     /** Gives an argument type of the library a native Brigadier type, as a host does for its own types. */
@@ -60,6 +62,9 @@ final class BrigadierHost implements BrigadierBridge<Sender, Source> {
         }
         rebuild();
         return () -> {
+            if (keepsNodes) {
+                return;
+            }
             mine.forEach((label, labelled) -> {
                 if (roots.get(label) == labelled) {
                     roots.remove(label);
