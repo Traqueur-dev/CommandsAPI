@@ -5,11 +5,15 @@ module fr.traqueur.commands {
     // The 5.x API exposes java.util.logging.Logger
     requires transitive java.logging;
 
+    exports fr.traqueur.commands;
     exports fr.traqueur.commands.argument;
     exports fr.traqueur.commands.command;
+    exports fr.traqueur.commands.description;
+    exports fr.traqueur.commands.failure;
     exports fr.traqueur.commands.message;
     exports fr.traqueur.commands.metadata;
     exports fr.traqueur.commands.requirement;
+    exports fr.traqueur.commands.spi;
     exports fr.traqueur.commands.suggestion;
 
     // 5.x API, used by the platforms until they move to the 6.0 model, then removed

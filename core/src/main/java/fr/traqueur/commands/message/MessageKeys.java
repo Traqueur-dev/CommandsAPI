@@ -38,6 +38,21 @@ public final class MessageKeys {
     /** The sender does not meet a requirement. Placeholders: {@code requirement}. */
     public static final MessageKey REQUIREMENT_FAILED = MessageKey.of("requirement.failed");
 
+    /** No command has this label. Placeholders: {@code label}. */
+    public static final MessageKey COMMAND_UNKNOWN = MessageKey.of("command.unknown");
+
+    /** The sender lacks the permission of the command. Placeholders: {@code permission}. */
+    public static final MessageKey NO_PERMISSION = MessageKey.of("command.no-permission");
+
+    /** The command is restricted to another type of sender. Placeholders: {@code sender}. */
+    public static final MessageKey WRONG_SENDER = MessageKey.of("command.wrong-sender");
+
+    /** The arguments do not match the command: shows how to use it. Placeholders: {@code usage}. */
+    public static final MessageKey USAGE = MessageKey.of("command.usage");
+
+    /** The command threw an exception. No placeholder. */
+    public static final MessageKey EXECUTION_FAILED = MessageKey.of("command.execution-failed");
+
     private MessageKeys() {
     }
 }

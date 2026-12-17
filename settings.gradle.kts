@@ -19,6 +19,7 @@ module("core", "core")
 module("platform-bukkit", "platforms/bukkit")
 module("platform-velocity", "platforms/velocity")
 module("platform-jda", "platforms/jda")
+module("platform-tck", "platforms/tck")
 // Transitional: the Paper code moves into platform-bukkit (paper source set) and addon-brigadier.
 module("platform-paper", "platforms/paper")
 
