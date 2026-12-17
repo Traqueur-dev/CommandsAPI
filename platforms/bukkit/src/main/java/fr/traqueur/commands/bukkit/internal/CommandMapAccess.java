@@ -101,7 +101,12 @@ public final class CommandMapAccess {
      */
     public boolean remove(Command command) {
         Optional<Map<String, Command>> known = knownCommands();
-        known.ifPresent(table -> table.values().removeIf(registered -> registered == command));
+        // By key: on Paper the table is a view over the Brigadier tree, whose value views do not remove.
+        known.ifPresent(table -> table.entrySet().stream()
+                .filter(entry -> entry.getValue() == command)
+                .map(Map.Entry::getKey)
+                .toList()
+                .forEach(table::remove));
         command.unregister(map);
         return known.isPresent();
     }

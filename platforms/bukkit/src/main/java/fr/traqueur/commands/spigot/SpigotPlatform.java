@@ -319,7 +319,12 @@ public class SpigotPlatform<T extends JavaPlugin> implements CommandPlatform<T, 
         // through its known commands, under the label, the aliases and the namespaced forms.
         Map<String, org.bukkit.command.Command> known = this.knownCommands();
         if (known != null) {
-            known.values().removeIf(registered -> registered == existing);
+            // By key: on Paper the map is a view over the Brigadier tree, whose value views do not remove.
+            known.entrySet().stream()
+                    .filter(entry -> entry.getValue() == existing)
+                    .map(Map.Entry::getKey)
+                    .toList()
+                    .forEach(known::remove);
         }
         existing.unregister(commandMap);
     }

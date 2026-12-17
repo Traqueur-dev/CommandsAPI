@@ -19,6 +19,8 @@ A rewrite. The migration guide from 5.x comes with the release.
 - Bukkit types for `Player` (exact name, hidden players left out), `OfflinePlayer` (players known
   to the server, never looked up online) and `World`; requirements `BukkitRequirements.inWorld`
   and `inZone`. Their texts are keys of `BukkitMessageKeys`.
+- `platform-bukkit` compiles against the Spigot 26.3 API, still for Java 21: it runs on the servers
+  from 1.20.5 on. Its tests run on Paper 26.3 with MockBukkit, on Java 25.
 - A platform gives the texts of its own keys (`Platform#texts()`), asked after the plugin's and
   the addons' texts, before the core's.
 

@@ -3,27 +3,32 @@ package fr.traqueur.commands.spigot;
 import fr.traqueur.commands.api.CommandManager;
 import fr.traqueur.commands.api.arguments.Arguments;
 import fr.traqueur.commands.api.models.Command;
-import org.bukkit.Server;
+import org.bukkit.command.CommandMap;
 import org.bukkit.command.CommandSender;
-import org.bukkit.command.SimpleCommandMap;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.MockBukkit;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 
 class SpigotUnregisterTest {
 
-    private SimpleCommandMap commandMap;
+    private CommandMap commandMap;
     private CommandManager<JavaPlugin, CommandSender> homes;
     private CommandManager<JavaPlugin, CommandSender> warps;
 
     @BeforeEach
     void setUp() {
-        commandMap = new SimpleCommandMap(mock(Server.class));
+        commandMap = MockBukkit.mock().getCommandMap();
         homes = manager("Homes");
         warps = manager("Warps");
+    }
+
+    @AfterEach
+    void tearDown() {
+        MockBukkit.unmock();
     }
 
     @Test
@@ -68,9 +73,7 @@ class SpigotUnregisterTest {
     }
 
     private CommandManager<JavaPlugin, CommandSender> manager(String name) {
-        JavaPlugin plugin = mock(JavaPlugin.class);
-        when(plugin.getName()).thenReturn(name);
-        when(plugin.getLogger()).thenReturn(java.util.logging.Logger.getAnonymousLogger());
+        JavaPlugin plugin = MockBukkit.createMockPlugin(name);
         return new CommandManager<>(new SpigotPlatform<>(plugin, commandMap)) {
         };
     }

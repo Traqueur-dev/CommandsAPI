@@ -56,14 +56,6 @@ public final class BukkitPlatform implements Platform<CommandSender> {
                 threads::updateCommands);
     }
 
-    BukkitPlatform(Plugin plugin, CommandMapAccess access, ExecutionScheduler scheduler) {
-        this.plugin = plugin;
-        this.logger = PlatformLogger.of(plugin.getLogger());
-        this.scheduler = scheduler;
-        this.registrar = new CommandMapRegistrar(plugin, access, logger, () -> {
-        });
-    }
-
     @Override
     public String name() {
         return "bukkit";
