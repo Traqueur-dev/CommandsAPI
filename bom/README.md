@@ -9,14 +9,14 @@ This module provides a BOM (Bill of Materials) for CommandsAPI, making it easier
 ```kotlin
 dependencies {
     // Import the BOM
-    implementation(platform("fr.traqueur.commands:bom:VERSION"))
+    implementation(platform("dev.traqueur.commands:bom:VERSION"))
 
     // Then add dependencies without specifying versions
-    implementation("fr.traqueur.commands:core")
-    implementation("fr.traqueur.commands:platform-spigot")
-    implementation("fr.traqueur.commands:platform-velocity")
-    implementation("fr.traqueur.commands:platform-jda")
-    implementation("fr.traqueur.commands:annotations-addon")
+    implementation("dev.traqueur.commands:core")
+    implementation("dev.traqueur.commands:platform-bukkit")
+    implementation("dev.traqueur.commands:platform-velocity")
+    implementation("dev.traqueur.commands:platform-jda")
+    implementation("dev.traqueur.commands:addon-annotations")
 }
 ```
 
@@ -25,14 +25,14 @@ dependencies {
 ```groovy
 dependencies {
     // Import the BOM
-    implementation platform('fr.traqueur.commands:bom:VERSION')
+    implementation platform('dev.traqueur.commands:bom:VERSION')
 
     // Then add dependencies without specifying versions
-    implementation 'fr.traqueur.commands:core'
-    implementation 'fr.traqueur.commands:platform-spigot'
-    implementation 'fr.traqueur.commands:platform-velocity'
-    implementation 'fr.traqueur.commands:platform-jda'
-    implementation 'fr.traqueur.commands:annotations-addon'
+    implementation 'dev.traqueur.commands:core'
+    implementation 'dev.traqueur.commands:platform-bukkit'
+    implementation 'dev.traqueur.commands:platform-velocity'
+    implementation 'dev.traqueur.commands:platform-jda'
+    implementation 'dev.traqueur.commands:addon-annotations'
 }
 ```
 
@@ -42,7 +42,7 @@ dependencies {
 <dependencyManagement>
     <dependencies>
         <dependency>
-            <groupId>fr.traqueur.commands</groupId>
+            <groupId>dev.traqueur.commands</groupId>
             <artifactId>bom</artifactId>
             <version>VERSION</version>
             <type>pom</type>
@@ -54,24 +54,24 @@ dependencies {
 <dependencies>
     <!-- Then add dependencies without specifying versions -->
     <dependency>
-        <groupId>fr.traqueur.commands</groupId>
+        <groupId>dev.traqueur.commands</groupId>
         <artifactId>core</artifactId>
     </dependency>
     <dependency>
-        <groupId>fr.traqueur.commands</groupId>
-        <artifactId>platform-spigot</artifactId>
+        <groupId>dev.traqueur.commands</groupId>
+        <artifactId>platform-bukkit</artifactId>
     </dependency>
     <dependency>
-        <groupId>fr.traqueur.commands</groupId>
+        <groupId>dev.traqueur.commands</groupId>
         <artifactId>platform-velocity</artifactId>
     </dependency>
     <dependency>
-        <groupId>fr.traqueur.commands</groupId>
+        <groupId>dev.traqueur.commands</groupId>
         <artifactId>platform-jda</artifactId>
     </dependency>
     <dependency>
-        <groupId>fr.traqueur.commands</groupId>
-        <artifactId>annotations-addon</artifactId>
+        <groupId>dev.traqueur.commands</groupId>
+        <artifactId>addon-annotations</artifactId>
     </dependency>
 </dependencies>
 ```
@@ -90,7 +90,8 @@ Using the BOM provides several advantages:
 The BOM manages versions for the following modules:
 
 - `core` - Core functionality and API
-- `platform-spigot` - Spigot/Bukkit platform support
+- `platform-bukkit` - Bukkit, Spigot and Paper platform support
 - `platform-velocity` - Velocity proxy platform support
 - `platform-jda` - JDA (Discord) platform support
-- `annotations-addon` - Annotation-based command registration
+- `addon-annotations` - Annotation-based command registration
+- `addon-adventure` - Adventure component messages

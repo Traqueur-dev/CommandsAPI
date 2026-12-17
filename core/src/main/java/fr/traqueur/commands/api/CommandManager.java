@@ -21,7 +21,6 @@ import fr.traqueur.commands.api.models.collections.CommandTree;
 import fr.traqueur.commands.api.parsing.ArgumentParser;
 import fr.traqueur.commands.api.parsing.ParseError;
 import fr.traqueur.commands.api.parsing.ParseResult;
-import fr.traqueur.commands.api.updater.Updater;
 import fr.traqueur.commands.api.utils.Patterns;
 import fr.traqueur.commands.impl.arguments.BooleanArgument;
 import fr.traqueur.commands.impl.arguments.NumberArgument;
@@ -96,10 +95,6 @@ public abstract class CommandManager<T, S> {
 
     /**
      * Create a new command manager.
-     * <p>
-     * Since 5.4.0, creating a manager makes no network call: call {@link Updater#checkUpdates()}
-     * to check for a newer version of the library.
-     * </p>
      *
      * @param platform The platform of the command manager.
      */

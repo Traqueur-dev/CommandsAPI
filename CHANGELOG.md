@@ -3,6 +3,22 @@
 Every minor version ships one batch of changes. Nothing changes for code that does not use the
 new APIs, except where a section says otherwise.
 
+## 6.0.0 (unreleased)
+
+A rewrite. The migration guide from 5.x comes with the release.
+
+### Changed
+
+- Published on Maven Central under `dev.traqueur.commands`, signed: `core`, `platform-bukkit`
+  (was `platform-spigot`), `platform-velocity`, `platform-jda`, `addon-annotations` (was
+  `annotations-addon`), `addon-adventure` (was `adventure-addon`) and `bom`. The GroupeZ
+  repository no longer receives new versions.
+- Java packages and module names stay `fr.traqueur.commands`.
+
+### Removed
+
+- `Updater` and its settings: Maven Central and dependency tools report new versions.
+
 ## 5.7.0
 
 ### Added
