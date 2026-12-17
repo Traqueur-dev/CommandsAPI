@@ -28,6 +28,7 @@ module("platform-tck", "platforms/tck")
 // Transitional: the Paper code moves into platform-bukkit (paper source set) and addon-brigadier.
 module("platform-paper", "platforms/paper")
 
+module("addon-brigadier", "addons/brigadier")
 module("addon-annotations", "addons/annotations")
 module("addon-adventure", "addons/adventure")
 

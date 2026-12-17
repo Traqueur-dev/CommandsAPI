@@ -1,5 +1,6 @@
 package fr.traqueur.commands.tck;
 
+import fr.traqueur.commands.CommandManagerBuilder;
 import fr.traqueur.commands.spi.Platform;
 
 import java.util.List;
@@ -103,6 +104,16 @@ public interface TckHarness<S> {
      */
     default boolean restoresTakenLabels() {
         return true;
+    }
+
+    /**
+     * Completes the manager of each scenario, such as with the addon that the platform runs with.
+     *
+     * @param builder the builder of the manager, with the scenario's texts already given
+     * @return the builder
+     */
+    default CommandManagerBuilder<S> configure(CommandManagerBuilder<S> builder) {
+        return builder;
     }
 
     /**

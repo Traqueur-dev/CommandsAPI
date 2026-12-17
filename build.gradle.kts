@@ -19,6 +19,7 @@ val publishedModules = mapOf(
     "platform-velocity" to "CommandsAPI platform for Velocity proxies",
     "platform-jda" to "CommandsAPI platform for Discord slash commands (JDA)",
     "platform-tck" to "The test suite every CommandsAPI platform must pass (JUnit)",
+    "addon-brigadier" to "CommandsAPI addon: register the commands as Brigadier nodes",
     "addon-annotations" to "CommandsAPI addon: write commands as annotated methods",
     "addon-adventure" to "CommandsAPI addon: render messages as Adventure components",
     "bom" to "CommandsAPI Bill of Materials: aligns the versions of the CommandsAPI modules",
