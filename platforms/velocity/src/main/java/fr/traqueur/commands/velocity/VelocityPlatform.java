@@ -13,7 +13,7 @@ import fr.traqueur.commands.spi.MessageSink;
 import fr.traqueur.commands.spi.Platform;
 import fr.traqueur.commands.spi.PlatformLogger;
 import fr.traqueur.commands.spi.SenderAccess;
-import fr.traqueur.commands.velocity.internal.BrigadierBridges;
+import fr.traqueur.commands.velocity.internal.AddonBridges;
 import fr.traqueur.commands.velocity.internal.PlayerType;
 import fr.traqueur.commands.velocity.internal.ProxyRegistrar;
 import fr.traqueur.commands.velocity.internal.ProxySenders;
@@ -53,7 +53,7 @@ public final class VelocityPlatform implements Platform<CommandSource> {
         this.proxy = Objects.requireNonNull(proxy, "proxy");
         this.logger = adapt(Objects.requireNonNull(logger, "logger"));
         this.registrar = new ProxyRegistrar(plugin, proxy.getCommandManager(), this.logger);
-        this.capabilities = BrigadierBridges.capabilities(plugin, proxy.getCommandManager(), this.logger);
+        this.capabilities = AddonBridges.capabilities(plugin, proxy.getCommandManager(), this.logger);
     }
 
     @Override
@@ -124,6 +124,7 @@ public final class VelocityPlatform implements Platform<CommandSource> {
      * <p>
      * The bridge of addon-brigadier: a manager that installs {@code Brigadier.addon()} registers its commands as
      * Brigadier commands, which the proxy sends to the clients. The labels follow the same rule as without it.
+     * And the audiences of addon-adventure: a command source is an audience, which receives the components.
      * </p>
      */
     @Override

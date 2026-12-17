@@ -12,6 +12,7 @@ import fr.traqueur.commands.message.MessageSource;
 import fr.traqueur.commands.spi.Addon;
 import fr.traqueur.commands.spi.CommandRegistrar;
 import fr.traqueur.commands.spi.InstallContext;
+import fr.traqueur.commands.spi.MessageSink;
 import fr.traqueur.commands.spi.Platform;
 
 import java.util.ArrayList;
@@ -127,7 +128,7 @@ public final class CommandManagerBuilder<S> {
                 .orElse(platform.texts())
                 .orElse(MessageSource.defaults());
         MessageService<S> messageService = new MessageService<>(source,
-                renderer != null ? renderer : installation.renderer, platform.messages(), platform.senders(),
+                renderer != null ? renderer : installation.renderer, installation.sink, platform.senders(),
                 platform.logger());
         CommandRegistry<S> registry = new CommandRegistry<>();
         DefaultDispatcher<S> dispatcher = new DefaultDispatcher<>(registry, platform.senders(), platform.scheduler(),
@@ -146,6 +147,7 @@ public final class CommandManagerBuilder<S> {
         private final ArgumentTypeRegistry<S> types;
         private CommandRegistrar<S> registrar = platform.registrar();
         private MessageRenderer<S> renderer = MessageRenderer.plain();
+        private MessageSink<S> sink = platform.messages();
         private MessageSource messages = (key, locale) -> java.util.Optional.empty();
 
         private Installation(ArgumentTypeRegistry<S> types) {
@@ -170,6 +172,11 @@ public final class CommandManagerBuilder<S> {
         @Override
         public void renderer(MessageRenderer<S> renderer) {
             this.renderer = Objects.requireNonNull(renderer, "renderer");
+        }
+
+        @Override
+        public void sink(UnaryOperator<MessageSink<S>> replacement) {
+            sink = Objects.requireNonNull(replacement.apply(sink), "sink");
         }
 
         @Override

@@ -7,6 +7,7 @@ dependencies {
     compileOnly("io.papermc.paper:paper-api:26.3.build.277-stable")
     implementation(project(":platform-bukkit"))
     implementation(project(":addon-brigadier"))
+    implementation(project(":addon-adventure"))
 }
 
 // Paper 26.3 runs on Java 25
