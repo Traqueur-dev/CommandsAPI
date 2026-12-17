@@ -2,7 +2,7 @@ name: Build Action
 
 on:
   push:
-    branches: [ master, develop ]
+    branches: [ main, develop ]
   pull_request:
     types: [ opened, synchronize, reopened ]
   workflow_dispatch:
@@ -24,7 +24,7 @@ jobs:
       # the shared workflow now defaults to Java 25, which fails while compiling the build
       # scripts. Pin the toolchain to the version the project targets.
       java-version: "21"
-      default-branch: "master"
+      default-branch: "main"
       project-name: "CommandsAPI"
       publish: true
       publish-on-discord: false

@@ -29,6 +29,11 @@ allprojects {
 }
 
 subprojects {
+    // The test plugins and the test bot are demos, not published: no Javadoc to build for them.
+    if (project.name.contains('test-')) {
+        tasks.withType(Javadoc).configureEach { enabled = false }
+    }
+
     if (project.name.contains('test-') || project.name == 'bom') {
         return;
     }
