@@ -21,6 +21,14 @@ A rewrite. The migration guide from 5.x comes with the release.
   and `inZone`. Their texts are keys of `BukkitMessageKeys`.
 - `platform-bukkit` compiles against the Spigot 26.3 API, still for Java 21: it runs on the servers
   from 1.20.5 on. Its tests run on Paper 26.3 with MockBukkit, on Java 25.
+- `platform-velocity` on the 6.0 core (package `fr.traqueur.commands.velocity`):
+  `VelocityCommands.create(plugin, proxy, logger)`. A label in use is left to its command unless
+  the command calls `takeOverLabel()`; Velocity cannot give a taken label back. Types for `Player`
+  and `RegisteredServer`, requirement `VelocityRequirements.onServer`, texts in
+  `VelocityMessageKeys`. Compiled against the Velocity 4.4 API, for Java 21: it runs on Velocity
+  3.3 and later.
+- A platform suite scenario adapts to a host that cannot give a taken label back
+  (`TckHarness#restoresTakenLabels()`).
 - A platform gives the texts of its own keys (`Platform#texts()`), asked after the plugin's and
   the addons' texts, before the core's.
 
@@ -34,6 +42,8 @@ A rewrite. The migration guide from 5.x comes with the release.
 
 ### Removed
 
+- The 5.x Velocity API (`CommandManager`, `Command`, `VelocityExecutor`, `VelocitySenderResolver`
+  of `fr.traqueur.commands.velocity`): `platform-velocity` no longer depends on `addon-adventure`.
 - `Updater` and its settings: Maven Central and dependency tools report new versions.
 
 ## 5.7.0

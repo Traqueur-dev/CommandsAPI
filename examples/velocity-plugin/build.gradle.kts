@@ -4,10 +4,21 @@ plugins {
 }
 
 dependencies {
-    compileOnly("com.velocitypowered:velocity-api:3.4.0-SNAPSHOT")
-    annotationProcessor("com.velocitypowered:velocity-api:3.4.0-SNAPSHOT")
+    compileOnly("com.velocitypowered:velocity-api:4.4.1")
+    annotationProcessor("com.velocitypowered:velocity-api:4.4.1")
     implementation(project(":platform-velocity"))
-    implementation(project(":addon-annotations"))
+}
+
+// Velocity 4.4 runs on Java 25
+val java25 = JavaLanguageVersion.of(25)
+tasks.withType<JavaCompile>().configureEach {
+    javaCompiler = javaToolchains.compilerFor { languageVersion = java25 }
+    options.release = java25.asInt()
+}
+listOf("compileClasspath", "annotationProcessor").forEach {
+    configurations.named(it) {
+        attributes { attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, java25.asInt()) }
+    }
 }
 
 // BuildConstants.VERSION, filled in before compilation
@@ -26,5 +37,5 @@ tasks.shadowJar {
 
 // ./gradlew :example-velocity-plugin:runVelocity starts a proxy with the plugin
 tasks.runVelocity {
-    velocityVersion("3.4.0-SNAPSHOT")
+    velocityVersion("4.4.1")
 }

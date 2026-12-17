@@ -293,7 +293,11 @@ public abstract class PlatformTck<S> {
         assertFalse(harness.runsForeignCommand("spawn"));
 
         commands.unregister("spawn");
-        assertTrue(harness.runsForeignCommand("spawn"));
+        if (harness.restoresTakenLabels()) {
+            assertTrue(harness.runsForeignCommand("spawn"));
+        } else {
+            assertFalse(harness.isRegistered("spawn"));
+        }
     }
 
     @Test

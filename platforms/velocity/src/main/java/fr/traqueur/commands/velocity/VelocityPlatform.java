@@ -1,194 +1,117 @@
 package fr.traqueur.commands.velocity;
 
 import com.velocitypowered.api.command.CommandSource;
+import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
-import fr.traqueur.commands.api.CommandManager;
-import fr.traqueur.commands.api.models.Command;
-import fr.traqueur.commands.api.models.CommandPlatform;
-import fr.traqueur.commands.api.resolver.SenderResolver;
-import fr.traqueur.commands.api.utils.Patterns;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.MiniMessage;
+import com.velocitypowered.api.proxy.server.RegisteredServer;
+import fr.traqueur.commands.argument.ArgumentTypeRegistry;
+import fr.traqueur.commands.message.MessageSource;
+import fr.traqueur.commands.spi.CommandRegistrar;
+import fr.traqueur.commands.spi.ExecutionScheduler;
+import fr.traqueur.commands.spi.MessageSink;
+import fr.traqueur.commands.spi.Platform;
+import fr.traqueur.commands.spi.PlatformLogger;
+import fr.traqueur.commands.spi.SenderAccess;
+import fr.traqueur.commands.velocity.internal.PlayerType;
+import fr.traqueur.commands.velocity.internal.ProxyRegistrar;
+import fr.traqueur.commands.velocity.internal.ProxySenders;
+import fr.traqueur.commands.velocity.internal.ServerType;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.slf4j.Logger;
 
-import java.util.logging.Logger;
+import java.util.Objects;
 
 /**
- * The Spigot implementation of the CommandPlatform interface.
- * This class handles the registration and management of commands in a Spigot environment.
+ * The Velocity platform. The commands go into the proxy's command manager; the plain messages are sent as
+ * components, with their {@code &} colour codes translated.
  *
- * @param <T> The type of the JavaPlugin that this platform is associated with.
+ * <p>Most plugins do not use this class: {@link VelocityCommands} creates the command manager.</p>
  */
-public class VelocityPlatform<T> implements CommandPlatform<T, CommandSource> {
+public final class VelocityPlatform implements Platform<CommandSource> {
 
+    private static final MessageSource TEXTS = MessageSource.of(VelocityMessageKeys.TEXTS);
+    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacyAmpersand();
 
-    /**
-     * The serializer used to convert legacy components to Adventure components.
-     */
-    private static final LegacyComponentSerializer SERIALIZER = LegacyComponentSerializer.legacyAmpersand();
-
-    /**
-     * The MiniMessage instance used for parsing messages.
-     */
-    private static final MiniMessage MINI_MESSAGE = MiniMessage.miniMessage();
+    private final Object plugin;
+    private final ProxyServer proxy;
+    private final PlatformLogger logger;
+    private final ProxyRegistrar registrar;
+    private final SenderAccess<CommandSource> senders = new ProxySenders();
 
     /**
-     * The plugin instance associated with this platform.
-     * This is used to access the plugin's methods and properties.
-     */
-    private final T plugin;
-
-    /**
-     * The server instance associated with this platform.
-     * This is used to access the server's methods and properties.
-     */
-    private final ProxyServer server;
-
-    /**
-     * The logger instance associated with this platform.
-     * This is used to log messages to the server's console.
-     */
-    private final Logger logger;
-
-    /**
-     * The command manager instance associated with this platform.
-     * This is used to manage commands and their execution.
-     */
-    private CommandManager<T, CommandSource> commandManager;
-
-    /**
-     * Constructor for the VelocityPlatform.
+     * Creates the platform of a plugin.
      *
-     * @param plugin The plugin instance associated with this platform.
-     * @param server The server instance associated with this platform.
-     * @param logger The logger instance associated with this platform.
+     * @param plugin the plugin instance, the class annotated with {@code @Plugin}
+     * @param proxy  the proxy
+     * @param logger the logger of the plugin
      */
-    public VelocityPlatform(T plugin, ProxyServer server, Logger logger) {
-        this.plugin = plugin;
-        this.server = server;
-        this.logger = logger;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public T getPlugin() {
-        return this.plugin;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public void injectManager(CommandManager<T, CommandSource> commandManager) {
-        this.commandManager = commandManager;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public Logger getLogger() {
-        return this.logger;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public boolean hasPermission(CommandSource sender, String permission) {
-        return sender.hasPermission(permission);
+    public VelocityPlatform(Object plugin, ProxyServer proxy, Logger logger) {
+        this.plugin = Objects.requireNonNull(plugin, "plugin");
+        this.proxy = Objects.requireNonNull(proxy, "proxy");
+        this.logger = adapt(Objects.requireNonNull(logger, "logger"));
+        this.registrar = new ProxyRegistrar(plugin, proxy.getCommandManager(), this.logger);
     }
 
     @Override
-    public boolean isPlayer(CommandSource sender) {
-        return sender instanceof com.velocitypowered.api.proxy.Player;
+    public String name() {
+        return "velocity";
     }
 
     @Override
-    public void sendMessage(CommandSource sender, String message) {
-        sender.sendMessage(this.parse(message));
+    public Class<CommandSource> senderType() {
+        return CommandSource.class;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
-    public void addCommand(Command<T, CommandSource> command, String label) {
-        String[] labelParts = Patterns.DOT.split(label);
-        String cmdLabel = labelParts[0].toLowerCase();
+    public SenderAccess<CommandSource> senders() {
+        return senders;
+    }
 
-        com.velocitypowered.api.command.CommandManager velocityCmdManager = server.getCommandManager();
+    @Override
+    public MessageSink<CommandSource> messages() {
+        return (sender, message) -> sender.sendMessage(LEGACY.deserialize(message.plainText()));
+    }
 
-        boolean alreadyInTree = commandManager.getCommands()
-                .getRoot()
-                .getChildren()
-                .containsKey(cmdLabel);
-        com.velocitypowered.api.command.CommandMeta existing = velocityCmdManager.getCommandMeta(cmdLabel);
-        boolean alreadyInMap = existing != null;
-        // An alias we registered ourselves comes back through here: nothing to take over.
-        boolean alreadyOurs = alreadyInMap && this.plugin.equals(existing.getPlugin());
+    @Override
+    public CommandRegistrar<CommandSource> registrar() {
+        return registrar;
+    }
 
-        if (!alreadyInTree && alreadyInMap && !alreadyOurs) {
-            if (command.isOverride()) {
-                velocityCmdManager.unregister(cmdLabel);
-                alreadyInMap = velocityCmdManager.getCommandMeta(cmdLabel) != null;
-            } else {
-                this.getLogger().warning("Command '" + cmdLabel + "' is already registered on the proxy"
-                        + " and was not bound: that command answers instead."
-                        + " Mark it as an override to take the label over.");
+    /** Runs the asynchronous commands on the proxy's scheduler. */
+    @Override
+    public ExecutionScheduler scheduler() {
+        return task -> proxy.getScheduler().buildTask(plugin, task).schedule();
+    }
+
+    @Override
+    public PlatformLogger logger() {
+        return logger;
+    }
+
+    /** Registers the types of {@link Player} and {@link RegisteredServer}. */
+    @Override
+    public void contribute(ArgumentTypeRegistry<CommandSource> types) {
+        types.register(Player.class, new PlayerType(proxy));
+        types.register(RegisteredServer.class, new ServerType(proxy));
+    }
+
+    /** The English texts of the {@link VelocityMessageKeys}. */
+    @Override
+    public MessageSource texts() {
+        return TEXTS;
+    }
+
+    private static PlatformLogger adapt(Logger logger) {
+        return new PlatformLogger() {
+            @Override
+            public void warn(String message) {
+                logger.warn(message);
             }
-        }
 
-        if (!alreadyInTree && !alreadyInMap) {
-            String[] aliases = command.getAliases().stream()
-                    .map(a -> Patterns.DOT.split(a)[0].toLowerCase())
-                    .filter(a -> !a.equalsIgnoreCase(cmdLabel))
-                    .distinct()
-                    .toArray(String[]::new);
-
-            velocityCmdManager.register(
-                    velocityCmdManager.metaBuilder(cmdLabel)
-                            .aliases(aliases)
-                            .plugin(plugin)
-                            .build(),
-                    new VelocityExecutor<>(commandManager)
-            );
-        }
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public void removeCommand(String label, boolean subcommand) {
-        com.velocitypowered.api.command.CommandMeta meta = this.server.getCommandManager().getCommandMeta(label);
-        // Only our own registration goes: a label we did not get belongs to another plugin.
-        if (meta == null || !this.plugin.equals(meta.getPlugin())) {
-            return;
-        }
-        if (subcommand) {
-            this.server.getCommandManager().unregister(meta);
-        } else {
-            this.server.getCommandManager().unregister(label);
-        }
-    }
-
-    @Override
-    public SenderResolver<CommandSource> getSenderResolver() {
-        return new VelocitySenderResolver();
-    }
-
-    /**
-     * Parses a message from legacy format to Adventure format.
-     *
-     * @param message The message in legacy format.
-     * @return The parsed message in Adventure format.
-     */
-    private Component parse(String message) {
-        Component legacy = SERIALIZER.deserialize(message);
-        String asMini = MINI_MESSAGE.serialize(legacy);
-        return MINI_MESSAGE.deserialize(asMini);
+            @Override
+            public void error(String message, Throwable cause) {
+                logger.error(message, cause);
+            }
+        };
     }
 }
