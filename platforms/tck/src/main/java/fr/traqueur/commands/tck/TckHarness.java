@@ -96,6 +96,16 @@ public interface TckHarness<S> {
     boolean runsForeignCommand(String label);
 
     /**
+     * Tells whether the host gives a taken label back to its holder when the command that took it is unregistered.
+     * A host whose API does not hand out the command it replaces, such as Velocity, cannot.
+     *
+     * @return {@code true} by default
+     */
+    default boolean restoresTakenLabels() {
+        return true;
+    }
+
+    /**
      * Waits until the asynchronous commands submitted so far have finished.
      *
      * @throws InterruptedException if the wait is interrupted
