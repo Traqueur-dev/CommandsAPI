@@ -58,7 +58,7 @@ public final class CommandManagerBuilder<S> {
     }
 
     /**
-     * Gives the texts of the plugin, asked before those of the addons and of the core.
+     * Gives the texts of the plugin, asked before those of the addons, of the platform and of the core.
      *
      * @param messages the texts
      * @return this builder
@@ -124,6 +124,7 @@ public final class CommandManagerBuilder<S> {
         argumentTypes.forEach(registration -> registration.applyTo(types));
 
         MessageSource source = (messages == null ? installation.messages : messages.orElse(installation.messages))
+                .orElse(platform.texts())
                 .orElse(MessageSource.defaults());
         MessageService<S> messageService = new MessageService<>(source,
                 renderer != null ? renderer : installation.renderer, platform.messages(), platform.senders(),

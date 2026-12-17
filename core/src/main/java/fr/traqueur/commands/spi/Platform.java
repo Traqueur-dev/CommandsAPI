@@ -1,6 +1,9 @@
 package fr.traqueur.commands.spi;
 
 import fr.traqueur.commands.argument.ArgumentTypeRegistry;
+import fr.traqueur.commands.message.MessageSource;
+
+import java.util.Optional;
 
 /**
  * What a platform gives the library: how to reach senders, send messages, register commands with the host
@@ -65,6 +68,16 @@ public interface Platform<S> {
      * @param types the registry of the manager being built
      */
     default void contribute(ArgumentTypeRegistry<S> types) {
+    }
+
+    /**
+     * Returns the texts of the platform's own messages, such as "player not found", asked after the plugin's
+     * and the addons' texts and before the core's.
+     *
+     * @return the texts, none by default
+     */
+    default MessageSource texts() {
+        return (key, locale) -> Optional.empty();
     }
 
     /**

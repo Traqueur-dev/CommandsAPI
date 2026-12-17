@@ -1,6 +1,7 @@
 package fr.traqueur.commands;
 
 import fr.traqueur.commands.command.CommandNode;
+import fr.traqueur.commands.message.MessageSource;
 import fr.traqueur.commands.spi.CommandRegistrar;
 import fr.traqueur.commands.spi.Capabilities;
 import fr.traqueur.commands.spi.Dispatcher;
@@ -12,6 +13,7 @@ import fr.traqueur.commands.spi.SenderAccess;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -30,6 +32,7 @@ public final class TestPlatform implements Platform<TestPlatform.Sender> {
     public final List<Throwable> errors = new CopyOnWriteArrayList<>();
     public int refreshes;
     public Capabilities capabilities = Capabilities.none();
+    public MessageSource texts = (key, locale) -> Optional.empty();
 
     @Override
     public String name() {
@@ -95,6 +98,11 @@ public final class TestPlatform implements Platform<TestPlatform.Sender> {
                 errors.add(cause);
             }
         };
+    }
+
+    @Override
+    public MessageSource texts() {
+        return texts;
     }
 
     @Override
