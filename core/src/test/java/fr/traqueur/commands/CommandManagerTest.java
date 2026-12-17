@@ -260,6 +260,33 @@ class CommandManagerTest {
     }
 
     @Test
+    void thePlatformTextsComeAfterTheAddonsAndBeforeTheCore() {
+        platform.texts = MessageSource.of(Map.of("command.usage", "Platform usage",
+                "argument.integer.invalid", "Platform: '{input}' is not a number"));
+        Addon addon = new Addon() {
+            @Override
+            public String id() {
+                return "usage";
+            }
+
+            @Override
+            public <S> void install(InstallContext<S> context) {
+                context.messages(MessageSource.of(Map.of("command.usage", "Addon usage")));
+            }
+        };
+        CommandManager<Sender> commands = CommandManager.builder(platform).install(addon).build();
+        commands.register(command("give").argument("x", int.class).build());
+        Sender sender = new Sender("a");
+
+        run(commands, sender, "give");
+        run(commands, sender, "give x");
+        run(commands, sender, "nothing");
+
+        assertEquals(List.of("Addon usage", "Platform: 'x' is not a number", "Unknown command: nothing."),
+                sender.received());
+    }
+
+    @Test
     void aMissingTextFallsBackToTheKeyAndIsReportedOnce() {
         MessageKey unknown = MessageKey.of("nowhere.to-be-found");
         CommandManager<Sender> commands = CommandManager.builder(platform)

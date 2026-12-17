@@ -10,7 +10,8 @@ import java.util.Optional;
  * <p>
  * A text is a template whose placeholders are written {@code {name}}, such as
  * {@code "{input} is too large: the maximum is {max}."}. A source may know only some keys: the library asks the
- * plugin's source first, then the addons' sources, then {@link #defaults() the English texts of the core}.
+ * plugin's source first, then the addons' sources, then the platform's, then
+ * {@link #defaults() the English texts of the core}.
  * </p>
  */
 @FunctionalInterface

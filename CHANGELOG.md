@@ -7,6 +7,21 @@ new APIs, except where a section says otherwise.
 
 A rewrite. The migration guide from 5.x comes with the release.
 
+### Added
+
+- `platform-bukkit` on the 6.0 core (package `fr.traqueur.commands.bukkit`):
+  `BukkitCommands.create(plugin)` registers the commands in the command map, under
+  `<plugin>:<label>` too. A label held by another command stays with it, unless the command calls
+  `takeOverLabel()`: the holder keeps its namespaced label and gets the plain one back when the
+  command is unregistered. A command is hidden from the players who cannot use it, and the online
+  players receive the new command tree after each change. Asynchronous commands run on the Bukkit
+  scheduler, or on Folia's.
+- Bukkit types for `Player` (exact name, hidden players left out), `OfflinePlayer` (players known
+  to the server, never looked up online) and `World`; requirements `BukkitRequirements.inWorld`
+  and `inZone`. Their texts are keys of `BukkitMessageKeys`.
+- A platform gives the texts of its own keys (`Platform#texts()`), asked after the plugin's and
+  the addons' texts, before the core's.
+
 ### Changed
 
 - Published on Maven Central under `dev.traqueur.commands`, signed: `core`, `platform-bukkit`
