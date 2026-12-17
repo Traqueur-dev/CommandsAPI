@@ -1,6 +1,7 @@
 package fr.traqueur.testplugin;
 
 import fr.traqueur.commands.CommandManager;
+import fr.traqueur.commands.annotations.Annotations;
 import fr.traqueur.commands.bukkit.BukkitCommands;
 import fr.traqueur.commands.bukkit.BukkitMessageKeys;
 import fr.traqueur.commands.bukkit.BukkitRequirements;
@@ -47,6 +48,9 @@ public final class TestPlugin extends JavaPlugin {
                 .requires(BukkitRequirements.inWorld("lobby"))
                 .executes(context -> context.sender().sendMessage("You are in the lobby"))
                 .build());
+
+        // The annotations style: one class per command
+        Annotations.of(commands).register(new WarpCommand());
 
         getLogger().info(commands.commands().size() + " commands registered");
     }

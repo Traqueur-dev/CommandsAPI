@@ -47,6 +47,17 @@ A rewrite. The migration guide from 5.x comes with the release.
   command takes the rest of the line and the library answers with its own messages, as on a
   command map. Both modes run behind `execute … run`. A node a host keeps after its command is
   unregistered hides itself, and shows again if the command comes back.
+- `addon-annotations` rewritten on the 6.0 core: `Annotations.of(manager).register(objects)`. A
+  class annotated with `@Command` is one root command: `@Execute` runs it, `@Subcommand("admin
+  reset")` adds a subcommand by its path. In a class without `@Command`, each method annotated
+  with `@Command` is a command. The first parameter of a method is always the sender, and its
+  type sets who may run the command; a `CommandContext` and the types of an injector
+  (`Annotations#injector`) may come anywhere after it. One annotation is one call of the builder:
+  `@Description`, `@Permission`, `@Alias`, `@Usage`, `@Requires`, `@Async`, `@TakeOver`; on the
+  arguments `@Arg`, `@Default`, `@Greedy`, `@Range`, `@Suggest`, and `Optional<T>`. Everything is
+  checked at `register`, with the method and the parameter at fault, and nothing is registered
+  when a command is wrong. The methods are called through method handles: what they throw reaches
+  the failure handler unwrapped.
 - A platform suite harness installs addons on the manager of each scenario
   (`TckHarness#configure`). The order of the suggestions is the host's: the suite compares them
   as a set.
@@ -67,6 +78,9 @@ A rewrite. The migration guide from 5.x comes with the release.
 
 - The 5.x Velocity API (`CommandManager`, `Command`, `VelocityExecutor`, `VelocitySenderResolver`
   of `fr.traqueur.commands.velocity`): `platform-velocity` no longer depends on `addon-adventure`.
+- The 5.x annotations (`AnnotationCommandProcessor`, `@CommandContainer`, `@Infinite`,
+  `@TabComplete`): see `addon-annotations` above. `@Infinite` is `@Greedy`, `@TabComplete` is
+  `@Suggest`.
 - `platform-paper` and the 5.x Bukkit API (package `fr.traqueur.commands.spigot`): Paper is
   `platform-bukkit` with `addon-brigadier`.
 - `Updater` and its settings: Maven Central and dependency tools report new versions.

@@ -6,7 +6,11 @@ plugins {
 dependencies {
     compileOnly("org.spigotmc:spigot-api:26.3-R0.1-SNAPSHOT")
     implementation(project(":platform-bukkit"))
+    implementation(project(":addon-annotations"))
 }
+
+// The annotated methods name their arguments by their Java names
+tasks.withType<JavaCompile>().configureEach { options.compilerArgs.add("-parameters") }
 
 tasks.processResources {
     val props = mapOf("version" to version)
