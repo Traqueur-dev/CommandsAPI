@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, '6.0' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (JDK ${{ matrix.java }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [ 21, 25 ]
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          # 6.0 writes the cache too (by default only the default branch does), so that the
+          # pull requests to 6.0 start from it instead of downloading everything again
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/6.0' }}
+
+      # Maven Central sometimes answers the burst of downloads of a fresh runner with HTTP 429,
+      # which fails the resolution of the build's plugins: resolve them first, retried.
+      - name: Resolve the build
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew help --quiet && exit 0
+            echo "::warning::Resolving the build failed (attempt $attempt of 3)"
+            sleep 30
+          done
+          exit 1
+
+      # Compiles every module and example, runs every test and the architecture check,
+      # and builds the Javadoc
+      - name: Build
+        run: ./gradlew build javadoc
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-jdk${{ matrix.java }}
+          path: |
+            **/build/reports/
+            **/build/test-results/
+          if-no-files-found: ignore
