@@ -27,6 +27,17 @@ A rewrite. The migration guide from 5.x comes with the release.
   and `RegisteredServer`, requirement `VelocityRequirements.onServer`, texts in
   `VelocityMessageKeys`. Compiled against the Velocity 4.4 API, for Java 21: it runs on Velocity
   3.3 and later.
+- `addon-brigadier` (package `fr.traqueur.commands.brigadier`): `Brigadier.addon()` registers the
+  commands as Brigadier nodes on a platform that provides a `BrigadierBridge`, and refuses to
+  install on one that does not. In `MessageMode.STRICT` (the default) every parameter is a typed
+  node: the client refuses a wrong number or boolean before sending it, a command the sender
+  cannot use is hidden and answers as unknown, and a platform can give a type of its own a native
+  node (`NativeArgument`) whose resolved value reaches the command. In `MessageMode.LIBRARY` each
+  command takes the rest of the line and the library answers with its own messages, as on a
+  command map. Both modes run behind `execute … run`.
+- A platform suite harness installs addons on the manager of each scenario
+  (`TckHarness#configure`). The order of the suggestions is the host's: the suite compares them
+  as a set.
 - A platform suite scenario adapts to a host that cannot give a taken label back
   (`TckHarness#restoresTakenLabels()`).
 - A platform gives the texts of its own keys (`Platform#texts()`), asked after the plugin's and
@@ -35,7 +46,7 @@ A rewrite. The migration guide from 5.x comes with the release.
 ### Changed
 
 - Published on Maven Central under `dev.traqueur.commands`, signed: `core`, `platform-bukkit`
-  (was `platform-spigot`), `platform-velocity`, `platform-jda`, `addon-annotations` (was
+  (was `platform-spigot`), `platform-velocity`, `platform-jda`, `addon-brigadier`, `addon-annotations` (was
   `annotations-addon`), `addon-adventure` (was `adventure-addon`) and `bom`. The GroupeZ
   repository no longer receives new versions.
 - Java packages and module names stay `fr.traqueur.commands`.

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -63,8 +64,8 @@ public abstract class PlatformTck<S> {
     @BeforeEach
     protected void setUpManager() {
         harness = createHarness();
-        commands = CommandManager.builder(harness.platform())
-                .messages((key, locale) -> Optional.of(key.id()))
+        commands = harness.configure(CommandManager.builder(harness.platform())
+                        .messages((key, locale) -> Optional.of(key.id())))
                 .build();
     }
 
@@ -262,8 +263,11 @@ public abstract class PlatformTck<S> {
                 .build());
         S player = harness.player("alice");
 
-        assertEquals(List.of("buy", "bank"), harness.suggest(player, "shop b"));
-        assertEquals(List.of("buy", "bank"), harness.suggest(player, "shop "));
+        // A host may sort the suggestions, as Brigadier does: their order is its own.
+        assertEquals(Set.of("buy", "bank"), Set.copyOf(harness.suggest(player, "shop b")));
+        assertEquals(2, harness.suggest(player, "shop b").size());
+        assertEquals(Set.of("buy", "bank"), Set.copyOf(harness.suggest(player, "shop ")));
+        assertEquals(2, harness.suggest(player, "shop ").size());
         assertEquals(List.of("apple", "apricot"), harness.suggest(player, "shop buy ap"));
         assertEquals(List.of("admin"), harness.suggest(harness.player("op", "tck.admin"), "shop a"));
     }

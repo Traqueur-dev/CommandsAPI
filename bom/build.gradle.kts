@@ -11,6 +11,7 @@ dependencies {
         api(project(":platform-velocity"))
         api(project(":platform-jda"))
         api(project(":platform-tck"))
+        api(project(":addon-brigadier"))
         api(project(":addon-annotations"))
         api(project(":addon-adventure"))
     }
