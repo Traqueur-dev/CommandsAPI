@@ -1,37 +1,58 @@
 package fr.traqueur.testplugin;
 
-import fr.traqueur.commands.annotations.AnnotationCommandProcessor;
-import fr.traqueur.commands.spigot.CommandManager;
-import fr.traqueur.testplugin.annoted.*;
+import fr.traqueur.commands.CommandManager;
+import fr.traqueur.commands.bukkit.BukkitCommands;
+import fr.traqueur.commands.bukkit.BukkitMessageKeys;
+import fr.traqueur.commands.bukkit.BukkitRequirements;
+import fr.traqueur.commands.command.Command;
+import fr.traqueur.commands.command.Parameter;
+import fr.traqueur.commands.message.MessageSource;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.util.Map;
+
+/** Registers commands in the command map, as on any Bukkit server: Spigot, Paper or Folia. */
 public final class TestPlugin extends JavaPlugin {
+
+    private CommandManager<CommandSender> commands;
 
     @Override
     public void onEnable() {
-        CommandManager<TestPlugin> commandManager = new CommandManager<>(this);
-        commandManager.setDebug(true);
+        // The plugin's texts come before those of the library, and may replace them
+        commands = BukkitCommands.builder(this)
+                .messages(MessageSource.of(Map.of(BukkitMessageKeys.REQUIREMENT_WORLD.id(), "&cGo to the lobby first.")))
+                .build();
 
-        // Create annotation processor
-        AnnotationCommandProcessor<TestPlugin, CommandSender> annotationProcessor =
-                new AnnotationCommandProcessor<>(commandManager);
+        // The class style: KitCommand declares its parameters as fields, and its subcommands
+        commands.register(new KitCommand());
 
-        // Register annotated commands
-        getLogger().info("Registering annotated commands...");
-        annotationProcessor.register(new SimpleAnnotatedCommands());
-        annotationProcessor.register(new OptionalArgsCommands());
-        annotationProcessor.register(new TabCompleteCommands());
-        annotationProcessor.register(new HierarchicalCommands());
+        // The builder style
+        Parameter<Player> target = Parameter.required("target", Player.class);
+        commands.register(Command.<CommandSender>named("heal")
+                .aliases("h")
+                .description("Heals a player")
+                .permission("example.heal")
+                .argument(target)
+                .executes(context -> {
+                    Player player = context.get(target);
+                    player.setHealth(20);
+                    context.sender().sendMessage("Healed " + player.getName());
+                })
+                .build());
 
-        // Register traditional commands
-        commandManager.registerCommand(new TestCommand(this));
+        commands.register(Command.<CommandSender>named("lobbyonly")
+                .senderType(Player.class)
+                .requires(BukkitRequirements.inWorld("lobby"))
+                .executes(context -> context.sender().sendMessage("You are in the lobby"))
+                .build());
 
-        getLogger().info("All commands registered successfully!");
+        getLogger().info(commands.commands().size() + " commands registered");
     }
 
     @Override
     public void onDisable() {
-        // Plugin shutdown logic
+        commands.unregisterAll();
     }
 }

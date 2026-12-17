@@ -28,6 +28,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 
 /**
  * The tree of {@link fr.traqueur.commands.brigadier.MessageMode#STRICT}: a literal per command and subcommand,
@@ -50,8 +52,10 @@ final class StrictTree<S, C> {
         this.dispatcher = dispatcher;
     }
 
-    LiteralCommandNode<C> build(CommandNode<S> root) {
-        return literal(root.name(), root, List.of(root.name())).build();
+    LiteralCommandNode<C> build(CommandNode<S> root, BooleanSupplier held) {
+        LiteralArgumentBuilder<C> literal = literal(root.name(), root, List.of(root.name()));
+        Predicate<C> visible = literal.getRequirement();
+        return literal.requires(source -> held.getAsBoolean() && visible.test(source)).build();
     }
 
     private LiteralArgumentBuilder<C> literal(String label, CommandNode<S> node, List<String> path) {

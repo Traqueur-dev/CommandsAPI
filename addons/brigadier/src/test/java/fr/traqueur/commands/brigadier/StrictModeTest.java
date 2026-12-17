@@ -197,6 +197,29 @@ class StrictModeTest {
     }
 
     @Test
+    void aNodeTheHostKeepsHidesOnceItsCommandIsUnregisteredInBothModes() {
+        host.keepsNodes = true;
+        CommandManager<Sender> library = manager(MessageMode.LIBRARY);
+        commands.register(Command.<Sender>named("spawn").executes(context -> runs.add("spawn")).build());
+        library.register(Command.<Sender>named("warp").executes(context -> runs.add("warp")).build());
+        Sender player = new Sender.Player();
+
+        commands.unregister("spawn");
+        library.unregister("warp");
+        host.execute(player, "spawn");
+        host.execute(player, "warp");
+
+        assertEquals(List.of(), runs);
+        assertEquals(List.of("brigadier: Unknown command", "brigadier: Unknown command"), player.received());
+
+        commands.register(Command.<Sender>named("spawn").executes(context -> runs.add("spawn again")).build());
+        host.execute(player, "spawn");
+        assertEquals(List.of("spawn again"), runs);
+        host.keepsNodes = false;
+        library.unregisterAll();
+    }
+
+    @Test
     void installingWithoutTheCapabilityNamesThePlatform() {
         IllegalStateException error = assertThrows(IllegalStateException.class,
                 () -> CommandManager.builder(new HostPlatform(host, pool, false))

@@ -1,63 +1,79 @@
 package fr.traqueur.papertest;
 
-import fr.traqueur.commands.api.arguments.Infinite;
-import fr.traqueur.commands.adventure.ComponentMessageFormatter;
-import fr.traqueur.commands.paper.CommandManager;
+import fr.traqueur.commands.CommandManager;
+import fr.traqueur.commands.argument.ArgumentTypes;
+import fr.traqueur.commands.brigadier.Brigadier;
+import fr.traqueur.commands.bukkit.BukkitCommands;
+import fr.traqueur.commands.command.Command;
+import fr.traqueur.commands.command.Parameter;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
- * Exercises the Paper platform on a real server: typed arguments, a command added after startup,
- * a command removed at runtime, and component messages.
+ * Hands the commands to Paper as Brigadier nodes: the client colours the arguments and refuses a wrong value
+ * before sending it, and a player is a vanilla selector.
  * <p>
- * From the console: {@code give 3}, {@code give abc} (refused by Brigadier), {@code pt add late},
- * {@code late}, {@code pt remove give}, {@code give 3}, {@code minecraft:reload}, {@code late}.
+ * From the console: {@code give 3}, {@code give 99} (refused by Brigadier), {@code echo true hello world},
+ * {@code pt add late} (answers after {@code minecraft:reload}), {@code pt remove give}, {@code give 3}.
  * </p>
  */
 public final class PaperTestPlugin extends JavaPlugin {
 
-    private CommandManager<PaperTestPlugin> manager;
+    private CommandManager<CommandSender> commands;
 
     @Override
     public void onEnable() {
-        manager = new CommandManager<>(this);
-        manager.setComponentFormatter(ComponentMessageFormatter.miniMessage(
-                key -> "<gold>[PT]</gold> <click:run_command:'/pt'>" + key + "</click> <arg><usage><requirement>"));
+        // Register in onEnable: Paper builds its command tree once the plugins are enabled
+        commands = BukkitCommands.builder(this)
+                .install(Brigadier.addon())
+                .build();
 
-        manager.command("give")
-                .description("Give an amount")
-                .arg("amount", Integer.class)
-                .executor((sender, args) -> getLogger().info("give ran with " + args.<Integer>get("amount")))
-                .register();
+        Parameter<Integer> amount = Parameter.required("amount", ArgumentTypes.integer(1, 64));
+        commands.register(Command.<CommandSender>named("give")
+                .description("Gives an amount")
+                .argument(amount)
+                .executes(context -> getLogger().info("give ran with " + context.get(amount)))
+                .build());
 
-        manager.command("echo")
-                .arg("loud", Boolean.class)
-                .arg("text", Infinite.class)
-                .executor((sender, args) -> getLogger().info("echo " + args.get("loud") + " " + args.get("text")))
-                .register();
+        Parameter<Boolean> loud = Parameter.required("loud", Boolean.class);
+        Parameter<String> text = Parameter.required("text", String.class).asGreedy();
+        commands.register(Command.<CommandSender>named("echo")
+                .argument(loud)
+                .argument(text)
+                .executes(context -> getLogger().info((context.get(loud) ? "ECHO " : "echo ") + context.get(text)))
+                .build());
 
-        manager.command("pt")
-                .optionalArg("action", String.class)
-                .optionalArg("label", String.class)
-                .executor((sender, args) -> control(sender, args.<String>getOptional("action").orElse(""),
-                        args.<String>getOptional("label").orElse("")))
-                .register();
+        Parameter<Player> target = Parameter.required("target", Player.class);
+        commands.register(Command.<CommandSender>named("locate")
+                .permission("papertest.locate")
+                .argument(target)
+                .executes(context -> context.sender().sendMessage(context.get(target).getLocation().toString()))
+                .build());
+
+        Parameter<String> action = Parameter.required("action", ArgumentTypes.choice("add", "remove", "removeall"));
+        Parameter<String> label = Parameter.optional("label", String.class, "");
+        commands.register(Command.<CommandSender>named("pt")
+                .permission("papertest.admin")
+                .argument(action)
+                .argument(label)
+                .executes(context -> control(context.get(action), context.get(label)))
+                .build());
     }
 
-    private void control(CommandSender sender, String action, String label) {
+    private void control(String action, String label) {
         switch (action) {
-            case "add" -> manager.command(label)
-                    .executor((s, a) -> getLogger().info(label + " ran"))
-                    .register();
-            case "remove" -> manager.unregisterCommand(label);
-            case "removeall" -> manager.unregisterAll();
-            default -> getLogger().info("pt add|remove|removeall <label>");
+            case "add" -> commands.register(Command.<CommandSender>named(label)
+                    .executes(context -> getLogger().info(label + " ran"))
+                    .build());
+            case "remove" -> commands.unregister(label);
+            default -> commands.unregisterAll();
         }
         getLogger().info("pt " + action + " " + label + " done");
     }
 
     @Override
     public void onDisable() {
-        manager.unregisterAll();
+        commands.unregisterAll();
     }
 }
