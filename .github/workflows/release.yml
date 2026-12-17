@@ -25,10 +25,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Java 21 builds the release; Java 25 runs the Bukkit tests (Paper 26.3 and MockBukkit need it)
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: |
+            25
+            21
 
       - uses: gradle/actions/setup-gradle@v4
 

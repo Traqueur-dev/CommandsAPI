@@ -8,6 +8,11 @@ pluginManagement {
     }
 }
 
+plugins {
+    // Downloads a JDK a toolchain asks for when none is installed (the Bukkit tests run on Java 25).
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
 // The Gradle project name is the published artifactId: dev.traqueur.commands:<name>.
 fun module(name: String, dir: String) {
     include(name)

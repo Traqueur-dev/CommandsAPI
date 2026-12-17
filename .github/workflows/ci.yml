@@ -25,10 +25,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # The JDK of the matrix runs the build (the last one listed is the default); the Bukkit tests run
+      # on Java 25, which Paper 26.3 and MockBukkit need, found by the Gradle toolchains.
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: ${{ matrix.java }}
+          java-version: |
+            25
+            ${{ matrix.java }}
 
       - uses: gradle/actions/setup-gradle@v4
         with:
