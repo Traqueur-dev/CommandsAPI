@@ -9,6 +9,7 @@ import com.velocitypowered.api.plugin.Plugin;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import fr.traqueur.commands.CommandManager;
+import fr.traqueur.commands.brigadier.Brigadier;
 import fr.traqueur.commands.command.Command;
 import fr.traqueur.commands.command.Parameter;
 import fr.traqueur.commands.message.MessageKey;
@@ -38,8 +39,10 @@ public class VelocityTestPlugin {
 
     @Subscribe
     public void onProxyInitialization(ProxyInitializeEvent event) {
-        // The plugin's texts come before those of the library, and may replace them
+        // The plugin's texts come before those of the library, and may replace them. With addon-brigadier, the
+        // commands are Brigadier commands: the clients check the typed arguments and hide what they cannot use.
         commands = VelocityCommands.builder(this, proxy, logger)
+                .install(Brigadier.addon())
                 .messages(MessageSource.of(Map.of(ALREADY_IN_LOBBY.id(), "&eYou are already in the lobby.")))
                 .build();
 

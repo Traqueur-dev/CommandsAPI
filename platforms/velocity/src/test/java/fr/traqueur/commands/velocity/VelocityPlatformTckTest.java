@@ -2,6 +2,7 @@ package fr.traqueur.commands.velocity;
 
 import com.velocitypowered.api.command.Command;
 import com.velocitypowered.api.command.CommandSource;
+import fr.traqueur.commands.CommandManagerBuilder;
 import fr.traqueur.commands.spi.Platform;
 import fr.traqueur.commands.tck.PlatformTck;
 import fr.traqueur.commands.tck.TckHarness;
@@ -20,6 +21,16 @@ class VelocityPlatformTckTest extends PlatformTck<CommandSource> {
     @AfterEach
     void stopProxy() {
         proxy.pool.shutdownNow();
+    }
+
+    /**
+     * Configures the manager of each scenario.
+     *
+     * @param builder the builder of the manager
+     * @return the builder
+     */
+    protected CommandManagerBuilder<CommandSource> configure(CommandManagerBuilder<CommandSource> builder) {
+        return builder;
     }
 
     @Override
@@ -76,6 +87,11 @@ class VelocityPlatformTckTest extends PlatformTck<CommandSource> {
             @Override
             public boolean runsForeignCommand(String label) {
                 return foreign.containsKey(label) && proxy.commands.runs(label, foreign.get(label));
+            }
+
+            @Override
+            public CommandManagerBuilder<CommandSource> configure(CommandManagerBuilder<CommandSource> builder) {
+                return VelocityPlatformTckTest.this.configure(builder);
             }
 
             @Override
