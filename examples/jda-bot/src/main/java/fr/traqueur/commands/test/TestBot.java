@@ -1,10 +1,7 @@
 package fr.traqueur.commands.test;
 
-import fr.traqueur.commands.annotations.AnnotationCommandProcessor;
 import fr.traqueur.commands.jda.CommandManager;
-import fr.traqueur.commands.jda.JDAInteractionContext;
 import fr.traqueur.commands.test.commands.*;
-import fr.traqueur.commands.test.commands.annoted.*;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.requests.GatewayIntent;
@@ -37,17 +34,6 @@ public class TestBot {
         // Create command manager
         CommandManager<TestBot> commandManager = new CommandManager<>(this, jda, LOGGER);
         commandManager.setDebug(true);
-
-        AnnotationCommandProcessor<TestBot, JDAInteractionContext> annotationProcessor =
-                new AnnotationCommandProcessor<>(commandManager);
-
-        // Register annotated commands
-        LOGGER.info("Registering annotated commands...");
-        annotationProcessor.register(new TestAnnotedCommands());
-        annotationProcessor.register(new SimpleAnnotatedCommands());
-        annotationProcessor.register(new OptionalArgsCommands());
-        annotationProcessor.register(new TabCompleteCommands());
-        annotationProcessor.register(new HierarchicalCommands());
 
         commandManager.registerCommand(new PingCommand(this));
         commandManager.registerCommand(new UserInfoCommand(this));

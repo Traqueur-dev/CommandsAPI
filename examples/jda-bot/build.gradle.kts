@@ -4,7 +4,6 @@ plugins {
 
 dependencies {
     implementation(project(":platform-jda"))
-    implementation(project(":addon-annotations"))
     implementation("net.dv8tion:JDA:6.1.2") { exclude(module = "opus-java") }
 }
 
