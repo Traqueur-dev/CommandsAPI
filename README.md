@@ -1,446 +1,138 @@
 # CommandsAPI
 
-**CommandsAPI** is a modular, extensible Java library for building robust, typed command systems across multiple
-platforms such as **Spigot** and **Velocity**.
-As of version `4.0.0`, all core logic has been extracted into a dedicated `core` module, enabling seamless
-multi-platform support.
+[![Maven Central](https://img.shields.io/maven-central/v/dev.traqueur.commands/core?label=Maven%20Central)](https://central.sonatype.com/namespace/dev.traqueur.commands)
+[![CI](https://github.com/Traqueur-dev/CommandsAPI/actions/workflows/ci.yml/badge.svg)](https://github.com/Traqueur-dev/CommandsAPI/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Java 21+](https://img.shields.io/badge/Java-21%2B-orange)
 
-https://github.com/user-attachments/assets/564621ab-6713-4bd9-bdbe-365e8754abd7
-
----
-
-## ✨ Features
-
-* ✅ **Multi-Platform Support** (Spigot, Velocity, etc.)
-* ✅ **Typed Argument Parsing** with validation
-* ✅ **Custom Argument Converters**
-* ✅ **Subcommands & Hierarchical Command Trees**
-* ✅ **Tab Completion Support**
-* ✅ **Permission & Context Requirements**
-* ✅ **Optional and Infinite Arguments**
-* ✅ **Auto-Generated Usage Help**
-* ✅ **Overriding of Existing Labels** (vanilla or another plugin)
-* ✅ **Message Formatter** (prefix, MiniMessage, placeholders, per-sender translation)
-* ✅ **Lightweight, Fast, and Fully Extensible**
-
----
-
-## 🔁 Overriding an existing command
-
-A label already registered on the platform — a vanilla command such as `/gamemode`, `/tp`, `/ban`,
-or one owned by another plugin — is **left alone by default**: the command is not bound and the
-existing one keeps answering. This is now logged as a warning, instead of failing silently.
-
-To take the label over, mark the command as an override:
+**Typed commands written once, with the same behaviour on Bukkit, Paper, Velocity and Discord.**
 
 ```java
-@Command(name = "gamemode", permission = "admin.gamemode", override = true)
-public void gamemode(Player sender, @Arg("mode") GameMode mode) { ... }
+Parameter<Player> target = Parameter.required("target", Player.class);
+Parameter<Integer> amount = Parameter.optional("amount", ArgumentTypes.integer(1, 64), 1);
 
-// or, with the builder
-manager.command("gamemode").override().executor(...).register();
+commands.register(Command.<CommandSender>named("give")
+        .permission("shop.give")
+        .argument(target)
+        .argument(amount)
+        .executes(context -> context.get(target).getInventory()
+                .addItem(new ItemStack(Material.DIAMOND, context.get(amount))))
+        .build());
 ```
 
-The previous command stays reachable through its namespace (`/minecraft:gamemode`,
-`/otherplugin:home`) — only the plain label changes hands.
-
----
-
-## 💬 Formatting command messages
-
-The messages the library sends — no permission, only in-game, command disabled, unmet
-requirement, usage, unrecognised argument — come from the `MessageHandler`. A **message
-formatter** is the last step before one of them leaves, and unlike the handler it knows
-**who** the message is being sent to:
-
-```java
-public interface MessageFormatter<S> {
-    String format(S sender, String raw);
-}
-```
-
-Register one on the manager:
-
-```java
-// A plugin prefix, without repeating it in every message of the handler
-manager.setMessageFormatter((sender, raw) -> "&8[&bMyPlugin&8] " + raw);
-
-// MiniMessage, serialized back to the legacy format
-manager.setMessageFormatter((sender, raw) -> LegacyComponentSerializer.legacySection()
-        .serialize(MiniMessage.miniMessage().deserialize(raw)));
-
-// External placeholders, resolved for the sender the message is about to reach
-manager.setMessageFormatter((sender, raw) -> sender instanceof Player player
-        ? PlaceholderAPI.setPlaceholders(player, raw)
-        : raw);
-```
-
-The formatter is called on every sending path, including the direct interaction replies of
-the JDA platform, and it receives the message **after** the internal placeholders (`%arg%`,
-`%requirement%`) have been substituted, so it always sees the final text. Setting it back to
-`null` restores the default behaviour: with no formatter registered, messages are sent
-exactly as the handler produced them.
-
-> ℹ️ The text formatter works on plain `String`, because the `core` module also serves
-> platforms without Adventure, such as JDA. To keep `click` and `hover` events, use a
-> component formatter (below) on Paper and Velocity.
-
-### Messages as `Component` (Paper, Velocity)
-
-A **component formatter** builds each message as an Adventure `Component`, which is then sent
-as a component — click and hover events reach the player intact:
-
-```java
-public interface ComponentMessageFormatter<S> {
-    Component format(S receiver, MessageKey key, Map<String, String> placeholders);
-}
-```
-
-The message comes by its `MessageKey` (`NO_PERMISSION`, `ONLY_IN_GAME`, `ARG_NOT_RECOGNIZED`,
-`REQUIREMENT`, `DISABLED`, `TOO_LONG`, `INVALID_FORMAT`, `USAGE`, `INTERNAL_ERROR`), and its values
-come apart, never substituted in the text: `arg` (the input), `requirement` (the requirement's
-`errorMessage()`, or its `name()` when empty) and `usage`.
-
-```java
-// MiniMessage templates from the server's configuration; values become <arg>, <requirement>, <usage>
-manager.setComponentFormatter(ComponentMessageFormatter.miniMessage(
-        key -> getConfig().getString("messages." + key.name().toLowerCase())));
-
-// Or keep the texts in a MessageHandler written in MiniMessage: %arg% is read as <arg>
-manager.setComponentFormatter(ComponentMessageFormatter.miniMessage(myHandler));
-```
-
-Values are inserted as plain text: an argument typed as `<red>abc` is shown as typed. A formatter
-returning `null` for a key sends that message as text, through the `MessageHandler` and the text
-formatter, as before. With a component formatter set, the text formatter only sees those messages.
-
-The formatter lives in the `adventure-addon` module, pulled in by the Paper and Velocity
-platforms. On another Adventure platform, install it with `ComponentMessages.install(manager, formatter)`.
-
----
-
-## 🧭 Paper platform (Brigadier)
-
-`platform-paper` registers commands through Paper's Brigadier API (`LifecycleEvents.COMMANDS`)
-instead of the Bukkit command map, so the client knows the shape of each command: arguments are
-coloured, a wrong value is flagged before it is sent, and suggestions come from the tab completers.
-
-```java
-public final class MyPlugin extends JavaPlugin {
-    @Override
-    public void onEnable() {
-        CommandManager<MyPlugin> manager = new fr.traqueur.commands.paper.CommandManager<>(this);
-        manager.command("give").arg("amount", Integer.class).executor((sender, args) -> { ... }).register();
-    }
-}
-```
-
-| CommandsAPI argument | Brigadier node |
-|---|---|
-| `int`/`Integer`, `long`, `double`, `float`, `byte` (library converter) | the matching number |
-| `boolean`/`Boolean` (library converter) | boolean |
-| `Infinite` | greedy string, to the end of the line |
-| `String`, a type with a custom converter, a number with your own converter | word, with the tab completer's suggestions |
-
-The permission and the requirements of a command become the `requires` of its node: a player who
-cannot run a command does not see it. A command is executable once its required arguments are
-given; running it goes through the usual invoker, so conversion, checks and messages are unchanged.
-`setComponentFormatter` is available as on Velocity.
-
-> ℹ️ A word only accepts `0-9 A-Z a-z _ - . +`, as in vanilla: the client refuses a `String`
-> argument holding other characters (accents, `<`, `&`). Declare it `Infinite` when it must accept
-> any text.
-
-### When Paper builds the tree
-
-Paper asks for the commands when it builds its command tree: **once at startup, after the plugins
-are enabled, then on every `/minecraft:reload`**. The nodes are built from what the manager holds
-at that moment. Tested on Paper 1.21.4 and 26.3:
-
-| What happens | Result |
-|---|---|
-| Command registered in `onEnable` | Available at startup. |
-| New label registered after startup | Unknown command until the next `/minecraft:reload` (a warning is logged), then available. |
-| Command unregistered after startup | Its node stays, hidden by its `requires`: unknown command, and the clients' command lists are refreshed. |
-| Same label registered again | Visible again, **with the arguments the node had when it was built**; a changed shape needs a reload. |
-| `unregisterAll()` | Every command of the manager becomes unknown; other plugins' commands stay. |
-
-`platform-spigot` stays available for Spigot, or for a Paper server that prefers the command map.
-
----
-
-## 📖 Describing the commands
-
-`manager.describe()` returns a public, read-only tree of the commands registered through the
-manager, to generate a plugin's documentation without touching the internal structures:
-
-```java
-for (CommandDescription command : manager.describe()) {
-    System.out.println(command.usage() + " - " + command.description()
-            + (command.permission().isEmpty() ? "" : " (" + command.permission() + ")"));
-    command.requiredArguments();  // List<ArgumentDescription>: name, type, optional, infinite
-    command.optionalArguments();
-    command.subcommands();        // List<CommandDescription>, with their full path ("home set")
-}
-```
-
-The usage is the one set on the command, or the one the library generates, listing every
-subcommand.
-
----
-
-## 🧹 Removing every command of a manager
-
-When a plugin stops, `unregisterAll()` removes every command its manager registered, with their
-aliases and subcommands:
-
-```java
-@Override
-public void onDisable() {
-    manager.unregisterAll();
-}
-```
-
-Only the commands of **this** manager go: those of other managers, other plugins and the
-server stay in place, including a label another plugin held and this manager did not get.
-
----
-
-## 🚧 Requirement messages
-
-A requirement that fails sends its `errorMessage()` as-is. When it is empty, the generic
-`MessageHandler#getRequirementMessage()` is sent instead, and its `%requirement%` placeholder
-is filled with `Requirement#name()` — the simple name of the requirement's class by default.
-Override `name()` to show something readable:
-
-```java
-@Override
-public String name() {
-    return "être dans le Nether";
-}
-```
-
----
-
-## 🔄 Update check
-
-Creating a `CommandManager` makes **no network call**. To be told about a newer version of the
-library, ask for it:
-
-```java
-Updater.checkUpdates(); // asynchronous, logs once
-```
-
-A failed check, or a version that cannot be compared (a build named after a commit), announces
-nothing. A server can turn the check off for every plugin with `-Dcommands.updater=false`.
-
----
-
-## 🧱 Project Structure
+`/give Steve 100` answers:
 
 ```
-traqueur-dev-commandsapi/
-├── core/                    # Platform-agnostic command logic
-├── spigot/                  # Spigot implementation
-├── paper/                   # Paper implementation, on Brigadier
-├── adventure-addon/         # Component messages, for Adventure platforms
-├── <platform>-test-plugin/  # The test plugin for the specified platform
-└── velocity/                # Velocity implementation
+100 is too large: the maximum is 64.
 ```
 
----
+A command is a tree of typed parameters, written as a builder, a class or annotated methods. The core parses
+the arguments, checks the permission and the requirements, completes what the sender types and sends the
+messages; the platform only connects it to its host. On Paper and Velocity the same command becomes Brigadier
+nodes, and on Discord a slash command whose options Discord checks itself.
 
-## 🚀 Getting Started
+[![A 36-second demo: one /remind command, the same error and the same answer on Paper, Velocity and Discord](docs/media/commandsapi.jpg)](https://github.com/Traqueur-dev/CommandsAPI/raw/main/docs/media/commandsapi.mp4)
 
-### ✅ Requirements
+[Watch the 36-second demo](https://github.com/Traqueur-dev/CommandsAPI/raw/main/docs/media/commandsapi.mp4)
 
-* Java 21+
-* A supported Minecraft platform (e.g., Spigot or Velocity)
-* Build tool (Gradle/Maven) with JitPack
+## Installation
 
----
+CommandsAPI is on Maven Central and needs Java 21. Pick the platform of your host; it brings the core with it.
 
-## 📦 Installation
-
-### Gradle
-
-```groovy
-repositories {
-    maven { url 'https://repo.groupez.dev/<repository>' } // snapshots or releases
-}
-
-dependencies {
-    implementation 'fr.traqueur.commands:platform-spigot:[version]' // or platform-velocity or platform-<your-platform>
-}
-```
-
-### Maven
-
-```xml
-<repositories>
-    <repository>
-        <id>groupez-releases</id>
-        <url>https://repo.groupez.dev/releases</url>
-    </repository>
-</repositories>
-
-<dependencies>
-    <dependency>
-        <groupId>fr.traqueur.commands</groupId>
-        <artifactId>platform-spigot</artifactId> <!-- or platform-velocity or platform-<your-platform> -->
-        <version>[version]</version>
-    </dependency>
-</dependencies>
-```
-
-> ⚠️ **Relocate** the library when shading it into your plugin to avoid version conflicts with other plugins.
-
----
-
-## 🏷️ Annotations Addon
-
-The `annotations-addon` module provides annotation-based command registration. When using `@Arg` implicitly (without annotation), parameter names are used as argument names. This requires the `-parameters` compiler flag.
-
-### Maven
-
-```xml
-<plugin>
-    <groupId>org.apache.maven.plugins</groupId>
-    <artifactId>maven-compiler-plugin</artifactId>
-    <version>3.13.0</version>
-    <configuration>
-        <parameters>true</parameters>
-    </configuration>
-</plugin>
-```
-
-### Gradle (Groovy)
-
-```groovy
-tasks.withType(JavaCompile).configureEach {
-    options.compilerArgs.add('-parameters')
-}
-```
-
-### Gradle (Kotlin DSL)
+Gradle (Kotlin DSL):
 
 ```kotlin
-tasks.withType<JavaCompile>().configureEach {
-    options.compilerArgs.add("-parameters")
+dependencies {
+    implementation(platform("dev.traqueur.commands:bom:6.0.0"))
+    implementation("dev.traqueur.commands:platform-bukkit")
+    // or platform-velocity, platform-jda; addons: addon-brigadier, addon-annotations, addon-adventure
 }
 ```
 
-> 💡 Without this flag, parameter names default to `arg0`, `arg1`, etc. You can always use `@Arg("name")` explicitly to avoid this requirement.
+Maven:
 
-### Optional arguments and default values
-
-| Parameter | Left out by the sender |
-|---|---|
-| `@Arg("amount") int amount` | required: the usage is sent |
-| `@Arg("amount") Optional<Integer> amount` | `Optional.empty()` |
-| `@Arg("amount") @Default("1") int amount` | `1` |
-| `@Arg("amount") @Default("1") Optional<Integer> amount` | `Optional.of(1)` |
-| `@Arg("text") @Infinite @Default("hello") String text` | `"hello"` |
-
-The `@Default` value is written as the sender would type it and goes through the converter of the
-parameter's type when the command runs, custom converters included. On a primitive parameter, an
-invalid value (`@Default("lots") int`) is refused when the commands are registered. Optional
-parameters must come after the required ones: required arguments are always read first.
-
----
-
-## 💡 Example (Spigot)
-
-Be sure to extends all the classes from the platform you are using (Spigot, Velocity, etc.):
-`fr.traqueur.commandsapi.spigot.CommandManager` for Spigot, `fr.traqueur.commandsapi.velocity.CommandManager` for
-Velocity, etc.
-
-```java
-public class HelloWorldCommand extends Command<MyPlugin> {
-
-    public HelloWorldCommand(MyPlugin plugin) {
-        super(plugin, "helloworld");
-        setDescription("A simple hello world command");
-        setUsage("/helloworld");
-    }
-
-    @Override
-    public void execute(CommandSender sender, Arguments args) {
-        sender.sendMessage("Hello, world!");
-    }
-}
+```xml
+<dependency>
+    <groupId>dev.traqueur.commands</groupId>
+    <artifactId>platform-bukkit</artifactId>
+    <version>6.0.0</version>
+</dependency>
 ```
 
-Register the command:
+A Minecraft plugin shades the library: relocate `fr.traqueur.commands`. First time?
+[Getting started](docs/getting-started.md) writes a Paper plugin with its first command. Upgrading from 5.x?
+See [MIGRATING.md](MIGRATING.md).
 
-```java
-@Override
-public void onEnable() {
-    CommandManager<MyPlugin> manager = new CommandManager<>(/*args depending of the platform*/);
-    manager.registerCommand(new HelloWorldCommand(this));
-}
-```
+## Why not the host's API directly?
 
----
+Bukkit gives a label and an array of strings, Brigadier a tree of nodes, and Discord the options of an
+interaction. On each, a plugin parses its numbers, checks its permissions, answers its errors and completes
+its arguments again, in a different way. CommandsAPI is that layer, written once: a typed model of the
+commands, one dispatcher, and messages with keys. The behaviour comes from the core, so a platform suite checks
+that every platform gives the same result.
 
-## 🧠 Add New Platform Support
+## What it does
 
-You can create your own adapter by implementing:
+**Write a command**
+- a builder, a class extending `CommandDefinition`, or annotated methods; the three give the same command;
+- subcommands, aliases, descriptions and usages;
+- typed parameters, read with `context.get(parameter)`, or by name.
 
-```java
-public interface CommandPlatform<T, S> {
-    T getPlugin();
-    void injectManager(CommandManager<T, S> manager);
-    Logger getLogger();
-    boolean hasPermission(S sender, String permission);
-    void addCommand(Command<T, S> command, String label);
-    void removeCommand(String label, boolean subcommand);
-}
-```
+→ [Commands](docs/commands.md) · [Annotations](docs/annotations.md)
 
-This allows support for new platforms like Fabric, Minestom, or BungeeCord.
+**Typed arguments**
+- whole numbers and decimals with ranges, booleans, choices, enums, UUIDs and durations;
+- players, worlds, servers, Discord users, roles and channels from the platforms;
+- optional arguments with defaults, greedy text, suggestions, and your own types.
 
----
+→ [Arguments](docs/arguments.md)
 
-## 🛠️ Local Development
+**Who may run it**
+- permissions, which also hide the command from those without them;
+- sender types: players only, Discord servers only;
+- requirements with their own message.
 
-To publish locally for development:
+→ [Permissions and requirements](docs/permissions.md)
 
-```bash
-./gradlew core:publishToMavenLocal spigot:publishToMavenLocal velocity:publishToMavenLocal
-```
+**Messages**
+- every message has a key and values; give your texts, per locale;
+- MiniMessage with `addon-adventure`, with what the sender typed escaped;
+- a failure handler decides what each failure sends.
 
----
+→ [Messages](docs/messages.md)
 
-## 📚 Documentation
+**Every host**
+- Bukkit, Spigot, Paper and Folia: the command map, or Brigadier nodes on Paper;
+- Velocity, with Brigadier;
+- Discord slash commands with JDA, sent to Discord only when they change.
 
-Visit the [Wiki](https://github.com/Traqueur-dev/CommandsAPI/wiki) for:
+→ [Bukkit and Paper](docs/bukkit.md) · [Velocity](docs/velocity.md) · [Discord](docs/discord.md)
 
-* Tutorials
-* Examples
-* API Reference
-* Extending with custom types and logic
+**Your own platform**
+- a platform implements a few methods; parsing, checks, completion and messages come from the core;
+- `platform-tck` runs the same scenarios as the bundled platforms.
 
----
+→ [Writing a platform](docs/custom-platform.md)
 
-## 🤝 Contributing
+## Known limits
 
-We welcome contributions!
+- **Paper builds its command tree once the plugins are enabled.** With Brigadier, a command registered later
+  answers after the next `/minecraft:reload`.
+- **Velocity cannot give a taken label back** to the command that held it.
+- **Discord**: the manager owns every slash command of its scope; aliases are separate slash commands, which
+  count towards Discord's 100; a command with subcommands runs only them, two levels deep at most.
+- **Adventure components** need a platform that provides audiences: Paper and Velocity do, Spigot does not and
+  gets the plain text.
+- **Tested versions**: the Spigot and Paper 26.3 API (servers from 1.20.5), the Velocity 4.4 API (proxies from
+  3.3), JDA 6.1.
 
-1. Fork this repository
-2. Create a new branch
-3. Implement your feature or fix
-4. Open a pull request with a clear description
+## Contributing
 
----
+Issues and pull requests are welcome. `./gradlew build` runs the tests of every module, the Javadoc and the
+architecture check; the Bukkit and Velocity tests run on Java 25, which Gradle downloads if needed. The
+`examples/` folder holds a Spigot plugin, a Paper plugin, a Velocity plugin and a Discord bot, compiled by every
+build.
 
-## 📄 License
+## License
 
-CommandsAPI is licensed under the [MIT License](LICENSE).
-
----
-
-## 💬 Support
-
-Need help or want to report a bug?
-Open an issue on [GitHub](https://github.com/Traqueur-dev/CommandsAPI/issues)
+[MIT](LICENSE)
