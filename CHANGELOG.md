@@ -3,7 +3,7 @@
 Every minor version ships one batch of changes. Nothing changes for code that does not use the
 new APIs, except where a section says otherwise.
 
-## 6.0.0-rc1 (2026-12-18)
+## 6.0.0 (2026-12-18)
 
 A rewrite: see the [migration guide from 5.x](MIGRATING.md).
 
