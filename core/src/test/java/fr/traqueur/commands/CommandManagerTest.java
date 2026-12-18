@@ -331,6 +331,33 @@ class CommandManagerTest {
     }
 
     @Test
+    void anAddonWrapsTheSinkOfThePlatform() {
+        List<String> intercepted = new CopyOnWriteArrayList<>();
+        Addon addon = new Addon() {
+            @Override
+            public String id() {
+                return "sink";
+            }
+
+            @Override
+            public <S> void install(InstallContext<S> context) {
+                context.sink(previous -> (sender, message) -> {
+                    intercepted.add(message.plainText());
+                    previous.send(sender, RenderedMessage.text("<" + message.plainText() + ">"));
+                });
+            }
+        };
+        CommandManager<Sender> commands = CommandManager.builder(platform).install(addon).build();
+        commands.register(command("ping").permission("ping").build());
+        Sender sender = new Sender("a");
+
+        run(commands, sender, "ping");
+
+        assertEquals(List.of("You do not have the permission to use this command."), intercepted);
+        assertEquals(List.of("<You do not have the permission to use this command.>"), sender.received());
+    }
+
+    @Test
     void anAddonIsInstalledOnce() {
         Addon addon = new Addon() {
             @Override

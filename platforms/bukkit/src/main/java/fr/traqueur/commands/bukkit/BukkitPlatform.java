@@ -110,7 +110,9 @@ public final class BukkitPlatform implements Platform<CommandSender> {
      * On Paper, the bridge of addon-brigadier: a manager that installs {@code Brigadier.addon()} hands its commands
      * to Paper as Brigadier nodes, with the vanilla types for players and worlds. Paper builds its command tree
      * once the plugins are enabled and on each {@code /minecraft:reload}: register the commands in
-     * {@code onEnable}. A label another command holds stays with it, whatever the label policy.
+     * {@code onEnable}. A label another command holds stays with it, whatever the label policy. And the audiences
+     * of addon-adventure: a command sender is an audience, which receives the components. On Spigot, the
+     * platform provides neither.
      * </p>
      */
     @Override

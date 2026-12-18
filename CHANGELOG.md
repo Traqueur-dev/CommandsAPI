@@ -58,6 +58,12 @@ A rewrite. The migration guide from 5.x comes with the release.
   checked at `register`, with the method and the parameter at fault, and nothing is registered
   when a command is wrong. The methods are called through method handles: what they throw reaches
   the failure handler unwrapped.
+- `addon-adventure` rewritten on the 6.0 core: `Adventure.miniMessage()` (or with the plugin's
+  own `MiniMessage`) renders the texts in MiniMessage, and the values of a message, such as what
+  the sender typed, are escaped. The components go to the sender's audience, which the platform
+  provides as an `AudienceProvider`: Paper and Velocity do. Elsewhere, such as on Spigot, a
+  warning is logged and the senders read the plain text.
+- An addon may wrap the platform's message sink (`InstallContext#sink`).
 - A platform suite harness installs addons on the manager of each scenario
   (`TckHarness#configure`). The order of the suggestions is the host's: the suite compares them
   as a set.
@@ -78,6 +84,8 @@ A rewrite. The migration guide from 5.x comes with the release.
 
 - The 5.x Velocity API (`CommandManager`, `Command`, `VelocityExecutor`, `VelocitySenderResolver`
   of `fr.traqueur.commands.velocity`): `platform-velocity` no longer depends on `addon-adventure`.
+- `ComponentMessageFormatter` and `ComponentMessages` of the 5.x Adventure addon: see
+  `addon-adventure` above.
 - The 5.x annotations (`AnnotationCommandProcessor`, `@CommandContainer`, `@Infinite`,
   `@TabComplete`): see `addon-annotations` above. `@Infinite` is `@Greedy`, `@TabComplete` is
   `@Suggest`.

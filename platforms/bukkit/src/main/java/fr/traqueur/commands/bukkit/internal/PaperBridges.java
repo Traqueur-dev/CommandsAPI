@@ -5,21 +5,24 @@ import fr.traqueur.commands.spi.PlatformLogger;
 import org.bukkit.plugin.Plugin;
 
 /**
- * Offers the Paper bridge of addon-brigadier as a capability, on Paper only. The bridge is compiled against the
- * Paper API and the addon, neither of which a Spigot server has: it is loaded by name, when a manager asks for it.
+ * Offers the capabilities of the addons on Paper only: the Brigadier bridge of addon-brigadier and the audiences
+ * of addon-adventure. They are compiled against the Paper API and the addons, which a Spigot server does not have:
+ * each is loaded by name, when a manager asks for it.
  */
 public final class PaperBridges {
 
     /** The capability, by name: the addon is not a dependency of the platform. */
     static final String CAPABILITY = "fr.traqueur.commands.brigadier.BrigadierBridge";
     static final String BRIDGE = "fr.traqueur.commands.bukkit.internal.paper.PaperBrigadierBridge";
+    static final String AUDIENCES = "fr.traqueur.commands.adventure.AudienceProvider";
+    static final String AUDIENCES_PROVIDER = "fr.traqueur.commands.bukkit.internal.paper.PaperAudiences";
     static final String PAPER_COMMANDS = "io.papermc.paper.command.brigadier.Commands";
 
     private PaperBridges() {
     }
 
     /**
-     * Returns the capabilities of the platform: the Brigadier bridge on Paper, nothing elsewhere.
+     * Returns the capabilities of the platform: the Brigadier bridge and the audiences on Paper, nothing elsewhere.
      *
      * @param plugin    the plugin that owns the commands
      * @param logger    where the warnings go
@@ -30,16 +33,19 @@ public final class PaperBridges {
         if (!isPresent(PAPER_COMMANDS, plugin)) {
             return Capabilities.none();
         }
-        return Capabilities.builder().provide(CAPABILITY, () -> create(plugin, logger, refresher)).build();
+        return Capabilities.builder()
+                .provide(CAPABILITY, () -> create(BRIDGE, new Class<?>[]{Plugin.class, PlatformLogger.class, Runnable.class},
+                        plugin, logger, refresher))
+                .provide(AUDIENCES, () -> create(AUDIENCES_PROVIDER, new Class<?>[0]))
+                .build();
     }
 
-    private static Object create(Plugin plugin, PlatformLogger logger, Runnable refresher) {
+    private static Object create(String className, Class<?>[] types, Object... arguments) {
         try {
-            Class<?> bridge = Class.forName(BRIDGE, true, PaperBridges.class.getClassLoader());
-            return bridge.getMethod("create", Plugin.class, PlatformLogger.class, Runnable.class)
-                    .invoke(null, plugin, logger, refresher);
+            Class<?> type = Class.forName(className, true, PaperBridges.class.getClassLoader());
+            return type.getMethod("create", types).invoke(null, arguments);
         } catch (ReflectiveOperationException | LinkageError e) {
-            throw new IllegalStateException("Cannot create the Paper Brigadier bridge", e);
+            throw new IllegalStateException("Cannot create " + className, e);
         }
     }
 

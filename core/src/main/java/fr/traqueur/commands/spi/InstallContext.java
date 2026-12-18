@@ -54,6 +54,14 @@ public interface InstallContext<S> {
     void renderer(MessageRenderer<S> renderer);
 
     /**
+     * Replaces the sink of messages, for instance to send a rendered component to the sender's audience. The
+     * replacement usually hands the messages it does not know to the current sink.
+     *
+     * @param replacement receives the current sink and returns the new one
+     */
+    void sink(UnaryOperator<MessageSink<S>> replacement);
+
+    /**
      * Adds the texts of the addon's messages, asked after the plugin's texts and before the core's.
      *
      * @param source the texts

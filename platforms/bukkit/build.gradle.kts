@@ -1,5 +1,6 @@
-// The Paper bridge of addon-brigadier: compiled against the Paper API and the addon, packed in the same jar, and
-// loaded by reflection only on Paper, when a manager installs the addon. Neither is a dependency of the jar.
+// The Paper side of addon-brigadier and addon-adventure: compiled against the Paper API and the addons, packed in
+// the same jar, and loaded by reflection only on Paper, when a manager installs an addon. None of them is a
+// dependency of the jar.
 // It sees the Paper API alone, not the Spigot API of the main code.
 val paper: SourceSet by sourceSets.creating {
     compileClasspath += sourceSets.main.get().output
@@ -11,9 +12,11 @@ dependencies {
     "paperCompileOnly"(project(":core"))
     "paperCompileOnly"("io.papermc.paper:paper-api:26.3.build.277-stable")
     "paperCompileOnly"(project(":addon-brigadier"))
+    "paperCompileOnly"(project(":addon-adventure"))
     "paperCompileOnly"("com.mojang:brigadier:1.0.18")
     testImplementation(paper.output)
     testImplementation(project(":addon-brigadier"))
+    testImplementation(project(":addon-adventure"))
     testImplementation("com.mojang:brigadier:1.0.18")
     // The tests run on MockBukkit, which runs on the Paper API: compiled against Spigot 26.3, tested on Paper 26.3.
     testImplementation("io.papermc.paper:paper-api:26.3.build.277-stable")
