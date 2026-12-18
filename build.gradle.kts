@@ -41,8 +41,7 @@ allprojects {
     }
 }
 
-subprojects {
-    if (name == "bom") return@subprojects
+configure(subprojects.filter { it.name != "bom" }) {
 
     apply(plugin = "java-library")
 
@@ -155,43 +154,52 @@ configure(subprojects.filter { it.name in publishedModules }) {
 // - a platform depends on core and on addons, never on another platform;
 // - nothing depends on an example.
 // A class-level check (host APIs, internal packages) comes with the 6.0 core.
+/** What a module is, read from its name; the rules above say what each kind may depend on. */
+enum class ModuleKind { CORE, BOM, PLATFORM, ADDON, EXAMPLE, UNKNOWN }
+
+/** The kind of the module named [name]: core, bom, platform-*, addon-* or example-*. */
 fun moduleKind(name: String) = when {
-    name == "core" -> "core"
-    name == "bom" -> "bom"
-    name.startsWith("platform-") -> "platform"
-    name.startsWith("addon-") -> "addon"
-    name.startsWith("example-") -> "example"
-    else -> "unknown"
+    name == "core" -> ModuleKind.CORE
+    name == "bom" -> ModuleKind.BOM
+    name.startsWith("platform-") -> ModuleKind.PLATFORM
+    name.startsWith("addon-") -> ModuleKind.ADDON
+    name.startsWith("example-") -> ModuleKind.EXAMPLE
+    else -> ModuleKind.UNKNOWN
 }
+
+/** Whether a module of kind [from] may depend on a module of kind [to]. */
+fun mayDependOn(from: ModuleKind, to: ModuleKind) = when (from) {
+    ModuleKind.ADDON -> to == ModuleKind.CORE
+    ModuleKind.PLATFORM -> to == ModuleKind.CORE || to == ModuleKind.ADDON
+    ModuleKind.EXAMPLE -> to != ModuleKind.EXAMPLE
+    else -> false
+}
+
+/** The modules [project] depends on, in every source set but the tests, such as the paper source set of platform-bukkit. */
+fun moduleDependencies(project: Project): List<String> = project.configurations
+    .filter { conf ->
+        !conf.name.startsWith("test") &&
+            listOf("api", "implementation", "compileOnly", "runtimeOnly").any { conf.name.equals(it, ignoreCase = true) || conf.name.endsWith(it.replaceFirstChar(Char::uppercase)) }
+    }
+    .flatMap { it.dependencies.withType<ProjectDependency>() }
+    .map { it.path.removePrefix(":") }
+    .distinct()
 
 val architectureViolations = mutableListOf<String>()
 gradle.projectsEvaluated {
     subprojects.forEach { from ->
         val fromKind = moduleKind(from.name)
-        if (fromKind == "unknown") {
+        if (fromKind == ModuleKind.UNKNOWN) {
             architectureViolations += ":${from.name} is neither core, a platform, an addon, an example nor the bom"
         }
-        if (fromKind == "bom") return@forEach
-        from.configurations
-            // The dependencies of every source set but the tests, such as the paper source set of platform-bukkit
-            .filter { conf ->
-                !conf.name.startsWith("test") &&
-                    listOf("api", "implementation", "compileOnly", "runtimeOnly").any { conf.name.equals(it, ignoreCase = true) || conf.name.endsWith(it.replaceFirstChar(Char::uppercase)) }
-            }
-            .flatMap { it.dependencies.withType<ProjectDependency>() }
-            .map { it.path.removePrefix(":") }
-            .distinct()
-            .forEach { to ->
+        if (fromKind != ModuleKind.BOM) {
+            moduleDependencies(from).forEach { to ->
                 val toKind = moduleKind(to)
-                val allowed = when (fromKind) {
-                    "core" -> false
-                    "addon" -> toKind == "core"
-                    "platform" -> toKind == "core" || toKind == "addon"
-                    "example" -> toKind != "example"
-                    else -> false
+                if (!mayDependOn(fromKind, toKind)) {
+                    architectureViolations += ":${from.name} (${fromKind.name.lowercase()}) must not depend on :$to (${toKind.name.lowercase()})"
                 }
-                if (!allowed) architectureViolations += ":${from.name} ($fromKind) must not depend on :$to ($toKind)"
             }
+        }
     }
 }
 

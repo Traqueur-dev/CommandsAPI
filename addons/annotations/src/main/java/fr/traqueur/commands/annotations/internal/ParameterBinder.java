@@ -18,12 +18,10 @@ import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Turns the Java parameters of a method into the sender, the arguments of the command and the injected values.
@@ -48,6 +46,35 @@ final class ParameterBinder<S> {
 
     Binding<S> bind(Method method, Object instance, String path) {
         java.lang.reflect.Parameter[] javaParameters = method.getParameters();
+        Class<?> sender = sender(javaParameters, method, path);
+        Class<? extends S> narrowed = sender.equals(senderType) ? null : sender.asSubclass(senderType);
+        Class<?> suggestionSender = narrowed != null ? narrowed : senderType;
+
+        List<Binding.Value<S>> values = new ArrayList<>();
+        values.add(CommandContext::sender);
+        List<Parameter<?>> parameters = new ArrayList<>();
+        Map<String, SuggestionProvider<S>> suggestions = new LinkedHashMap<>();
+        for (int i = 1; i < javaParameters.length; i++) {
+            java.lang.reflect.Parameter javaParameter = javaParameters[i];
+            Optional<Binding.Value<S>> given = given(javaParameter.getType());
+            if (given.isPresent()) {
+                values.add(given.get());
+                continue;
+            }
+            Parameter<?> parameter = argument(javaParameter, parameters, method, path);
+            parameters.add(parameter);
+            values.add(value(parameter, Optional.class.equals(javaParameter.getType())));
+            Suggest suggest = javaParameter.getAnnotation(Suggest.class);
+            if (suggest != null) {
+                suggestions.put(parameter.name(),
+                        SuggestionBinder.bind(suggest.value(), instance, suggestionSender, method, parameter.name(), path));
+            }
+        }
+        return new Binding<>(narrowed, List.copyOf(parameters), Map.copyOf(suggestions), List.copyOf(values));
+    }
+
+    /** The type of the first parameter, the sender: the platform's sender or a subtype of it. */
+    private Class<?> sender(java.lang.reflect.Parameter[] javaParameters, Method method, String path) {
         if (javaParameters.length == 0 || CommandContext.class.equals(javaParameters[0].getType())) {
             throw AnnotationError.of(path, method, "the first parameter is the sender, a " + senderType.getSimpleName());
         }
@@ -56,49 +83,40 @@ final class ParameterBinder<S> {
             throw AnnotationError.of(path, method, "the first parameter is the sender: a " + sender.getSimpleName()
                     + " is not a " + senderType.getSimpleName());
         }
-        Class<? extends S> narrowed = sender.equals(senderType) ? null : sender.asSubclass(senderType);
-        Class<?> suggestionSender = narrowed != null ? narrowed : senderType;
+        return sender;
+    }
 
-        List<Binding.Value<S>> values = new ArrayList<>();
-        values.add(CommandContext::sender);
-        List<Parameter<?>> parameters = new ArrayList<>();
-        Map<String, SuggestionProvider<S>> suggestions = new LinkedHashMap<>();
-        Set<String> names = new HashSet<>();
-        for (int i = 1; i < javaParameters.length; i++) {
-            java.lang.reflect.Parameter javaParameter = javaParameters[i];
-            Class<?> type = javaParameter.getType();
-            if (CommandContext.class.equals(type)) {
-                values.add(context -> context);
-                continue;
-            }
-            ParameterInjector<S, ?> injector = injectors.get(type);
-            if (injector != null) {
-                values.add(injector::inject);
-                continue;
-            }
-            String name = name(javaParameter, method, path);
-            if (!names.add(name)) {
-                throw AnnotationError.of(path, method, name, "two arguments have this name");
-            }
-            Parameter<?> parameter = parameter(javaParameter, name, method, path);
-            if (!parameters.isEmpty()) {
-                Parameter<?> previous = parameters.getLast();
-                if (previous.isGreedy()) {
-                    throw AnnotationError.of(path, method, previous.name(), "a @Greedy argument is the last argument");
-                }
-                if (previous.isOptional() && !parameter.isOptional()) {
-                    throw AnnotationError.of(path, method, name, "a required argument cannot follow the optional '"
-                            + previous.name() + "'");
-                }
-            }
-            parameters.add(parameter);
-            values.add(value(parameter, Optional.class.equals(type)));
-            Suggest suggest = javaParameter.getAnnotation(Suggest.class);
-            if (suggest != null) {
-                suggestions.put(name, SuggestionBinder.bind(suggest.value(), instance, suggestionSender, method, name, path));
-            }
+    /** The value of a parameter that is not an argument: the context, or what an injector gives. */
+    private Optional<Binding.Value<S>> given(Class<?> type) {
+        if (CommandContext.class.equals(type)) {
+            return Optional.of(context -> context);
         }
-        return new Binding<>(narrowed, List.copyOf(parameters), Map.copyOf(suggestions), List.copyOf(values));
+        ParameterInjector<S, ?> injector = injectors.get(type);
+        return injector == null ? Optional.empty() : Optional.of(injector::inject);
+    }
+
+    /** An argument, named once, and placed after the arguments it may follow. */
+    private Parameter<?> argument(java.lang.reflect.Parameter javaParameter, List<Parameter<?>> previous, Method method,
+                                  String path) {
+        String name = name(javaParameter, method, path);
+        if (previous.stream().anyMatch(other -> other.name().equals(name))) {
+            throw AnnotationError.of(path, method, name, "two arguments have this name");
+        }
+        Parameter<?> parameter = parameter(javaParameter, name, method, path);
+        if (!previous.isEmpty()) {
+            checkOrder(previous.getLast(), parameter, method, path);
+        }
+        return parameter;
+    }
+
+    private static void checkOrder(Parameter<?> previous, Parameter<?> next, Method method, String path) {
+        if (previous.isGreedy()) {
+            throw AnnotationError.of(path, method, previous.name(), "a @Greedy argument is the last argument");
+        }
+        if (previous.isOptional() && !next.isOptional()) {
+            throw AnnotationError.of(path, method, next.name(), "a required argument cannot follow the optional '"
+                    + previous.name() + "'");
+        }
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -124,7 +142,6 @@ final class ParameterBinder<S> {
         return javaParameter.getName();
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private Parameter<?> parameter(java.lang.reflect.Parameter javaParameter, String name, Method method, String path) {
         boolean optionalWrapper = Optional.class.equals(javaParameter.getType());
         Class<?> type = wrap(optionalWrapper ? optionalType(javaParameter, method, name, path) : javaParameter.getType());
@@ -137,25 +154,31 @@ final class ParameterBinder<S> {
         Default defaultText = javaParameter.getAnnotation(Default.class);
         Object defaultValue = defaultText == null ? null : convert(argumentType, defaultText.value(), method, name, path);
 
-        Parameter parameter;
-        if (defaultValue != null) {
-            parameter = range != null ? Parameter.optional(name, (ArgumentType) argumentType, defaultValue)
-                    : Parameter.optional(name, (Class) type, defaultValue);
-        } else if (optionalWrapper) {
-            parameter = range != null ? Parameter.optional(name, (ArgumentType) argumentType)
-                    : Parameter.optional(name, (Class) type);
-        } else {
-            parameter = range != null ? Parameter.required(name, (ArgumentType) argumentType)
-                    : Parameter.required(name, (Class) type);
-        }
+        Parameter<?> parameter = create(name, type, range != null ? argumentType : null, defaultValue, optionalWrapper);
         if (greedy) {
             parameter = parameter.asGreedy();
         }
         Arg arg = javaParameter.getAnnotation(Arg.class);
-        if (arg != null && !arg.description().isBlank()) {
-            parameter = parameter.withDescription(arg.description());
+        return arg != null && !arg.description().isBlank() ? parameter.withDescription(arg.description()) : parameter;
+    }
+
+    /**
+     * Creates a parameter: by its class, or with the argument type of its {@code @Range}; optional when it has a
+     * default value or is an {@code Optional}.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Parameter<?> create(String name, Class type, ArgumentType explicit, Object defaultValue,
+                                       boolean optional) {
+        if (explicit != null) {
+            if (defaultValue != null) {
+                return Parameter.optional(name, explicit, defaultValue);
+            }
+            return optional ? Parameter.optional(name, explicit) : Parameter.required(name, explicit);
         }
-        return parameter;
+        if (defaultValue != null) {
+            return Parameter.optional(name, type, defaultValue);
+        }
+        return optional ? Parameter.optional(name, type) : Parameter.required(name, type);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

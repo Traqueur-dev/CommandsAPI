@@ -20,45 +20,69 @@ final class SuggestionBinder {
 
     static <S> SuggestionProvider<S> bind(String methodName, Object instance, Class<?> senderType, Method command,
                                           String argument, String path) {
+        Method method = find(methodName, instance, command, argument, path);
+        int arity = method.getParameterCount();
+        checkSignature(method, senderType, command, argument, path);
+        boolean strings = returnsListOf(method, String.class);
+        MethodInvoker invoker = MethodInvoker.of(method, instance, path);
+        return (sender, input) -> suggestions(invoke(invoker, arguments(arity, sender, input), argument), strings);
+    }
+
+    /** The one method of the instance that a {@code @Suggest} names. */
+    private static Method find(String methodName, Object instance, Method command, String argument, String path) {
         List<Method> found = Arrays.stream(instance.getClass().getDeclaredMethods())
                 .filter(method -> method.getName().equals(methodName) && !method.isSynthetic())
                 .toList();
-        if (found.size() != 1) {
-            throw AnnotationError.of(path, command, argument, found.isEmpty()
-                    ? "@Suggest(\"" + methodName + "\") names no method of " + instance.getClass().getSimpleName()
-                    : "@Suggest(\"" + methodName + "\") names several methods: give them other names");
+        if (found.isEmpty()) {
+            throw AnnotationError.of(path, command, argument,
+                    "@Suggest(\"" + methodName + "\") names no method of " + instance.getClass().getSimpleName());
         }
-        Method method = found.getFirst();
+        if (found.size() > 1) {
+            throw AnnotationError.of(path, command, argument,
+                    "@Suggest(\"" + methodName + "\") names several methods: give them other names");
+        }
+        return found.getFirst();
+    }
+
+    /** A suggestion method takes (sender, input), (sender) or nothing, and returns strings or suggestions. */
+    private static void checkSignature(Method method, Class<?> senderType, Method command, String argument, String path) {
         Class<?>[] parameters = method.getParameterTypes();
-        boolean takesSender = parameters.length >= 1;
-        boolean takesInput = parameters.length == 2;
-        if (parameters.length > 2 || (takesSender && !parameters[0].isAssignableFrom(senderType))
-                || (takesInput && !String.class.equals(parameters[1]))) {
+        boolean badSender = parameters.length >= 1 && !parameters[0].isAssignableFrom(senderType);
+        boolean badInput = parameters.length == 2 && !String.class.equals(parameters[1]);
+        if (parameters.length > 2 || badSender || badInput) {
             throw AnnotationError.of(path, command, argument, AnnotationError.describe(method)
                     + " takes (" + senderType.getSimpleName() + ", String), (" + senderType.getSimpleName() + ") or nothing");
         }
-        boolean strings = returnsListOf(method, String.class);
-        if (!strings && !returnsListOf(method, Suggestion.class)) {
+        if (!returnsListOf(method, String.class) && !returnsListOf(method, Suggestion.class)) {
             throw AnnotationError.of(path, command, argument, AnnotationError.describe(method)
                     + " returns a List<String> or a List<Suggestion>");
         }
-        MethodInvoker invoker = MethodInvoker.of(method, instance, path);
-        return (sender, input) -> {
-            Object[] arguments = takesInput ? new Object[]{sender, input} : takesSender ? new Object[]{sender} : new Object[0];
-            List<?> values;
-            try {
-                values = (List<?>) invoker.invoke(arguments);
-            } catch (RuntimeException e) {
-                throw e;
-            } catch (Exception e) {
-                throw new IllegalStateException("The suggestions of '" + argument + "' failed", e);
-            }
-            if (values == null) {
-                return List.of();
-            }
-            return strings ? values.stream().map(value -> Suggestion.of((String) value)).toList()
-                    : values.stream().map(Suggestion.class::cast).toList();
+    }
+
+    private static Object[] arguments(int arity, Object sender, String input) {
+        return switch (arity) {
+            case 0 -> new Object[0];
+            case 1 -> new Object[]{sender};
+            default -> new Object[]{sender, input};
         };
+    }
+
+    private static List<?> invoke(MethodInvoker invoker, Object[] arguments, String argument) {
+        try {
+            return (List<?>) invoker.invoke(arguments);
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("The suggestions of '" + argument + "' failed", e);
+        }
+    }
+
+    private static List<Suggestion> suggestions(List<?> values, boolean strings) {
+        if (values == null) {
+            return List.of();
+        }
+        return strings ? values.stream().map(value -> Suggestion.of((String) value)).toList()
+                : values.stream().map(Suggestion.class::cast).toList();
     }
 
     private static boolean returnsListOf(Method method, Class<?> element) {
