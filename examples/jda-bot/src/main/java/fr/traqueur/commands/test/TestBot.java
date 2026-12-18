@@ -1,6 +1,7 @@
 package fr.traqueur.commands.test;
 
 import fr.traqueur.commands.CommandManager;
+import fr.traqueur.commands.annotations.Annotations;
 import fr.traqueur.commands.argument.ArgumentTypes;
 import fr.traqueur.commands.command.Command;
 import fr.traqueur.commands.command.Parameter;
@@ -8,6 +9,7 @@ import fr.traqueur.commands.jda.Discord;
 import fr.traqueur.commands.jda.JdaCommands;
 import fr.traqueur.commands.jda.JdaSender;
 import fr.traqueur.commands.test.commands.ModerationCommand;
+import fr.traqueur.commands.test.commands.TagCommand;
 import fr.traqueur.commands.test.commands.UserInfoCommand;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
@@ -80,5 +82,8 @@ public final class TestBot {
         // Classes
         commands.register(new UserInfoCommand());
         commands.register(new ModerationCommand());
+
+        // Annotations
+        Annotations.of(commands).register(new TagCommand());
     }
 }

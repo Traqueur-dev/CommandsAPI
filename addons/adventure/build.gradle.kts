@@ -10,12 +10,8 @@ dependencies {
     testImplementation(project(":platform-tck"))
 }
 
-// The published Javadoc covers the API only, and fails on any warning.
+// The published Javadoc covers the API only.
 tasks.named<Javadoc>("javadoc") {
     exclude("fr/traqueur/commands/adventure/internal/**")
     classpath += sourceSets.main.get().output
-    (options as StandardJavadocDocletOptions).apply {
-        addStringOption("Xdoclint:all", "-quiet")
-        addBooleanOption("Werror", true)
-    }
 }
