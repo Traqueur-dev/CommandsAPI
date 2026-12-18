@@ -58,8 +58,4 @@ listOf("testCompileClasspath", "testRuntimeClasspath").forEach {
 tasks.named<Javadoc>("javadoc") {
     exclude("fr/traqueur/commands/bukkit/internal/**")
     classpath += sourceSets.main.get().output
-    (options as StandardJavadocDocletOptions).apply {
-        addStringOption("Xdoclint:all", "-quiet")
-        addBooleanOption("Werror", true)
-    }
 }

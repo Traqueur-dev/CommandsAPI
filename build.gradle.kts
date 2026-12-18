@@ -55,9 +55,11 @@ subprojects {
 
     tasks.withType<Javadoc>().configureEach {
         options.encoding = "UTF-8"
-        // The 5.x sources do not document their whole API yet: -Werror replaces this as each
-        // module is rewritten for 6.0.
-        (options as StandardJavadocDocletOptions).addStringOption("Xdoclint:none", "-quiet")
+        // Every published module documents its whole API: any Javadoc warning fails the build
+        (options as StandardJavadocDocletOptions).apply {
+            addStringOption("Xdoclint:all", "-quiet")
+            addBooleanOption("Werror", true)
+        }
     }
 
     tasks.withType<Test>().configureEach {

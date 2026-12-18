@@ -6,8 +6,4 @@ dependencies {
 
 // The suite is abstract: it runs here on an in-memory platform (src/test).
 tasks.named<Javadoc>("javadoc") {
-    (options as StandardJavadocDocletOptions).apply {
-        addStringOption("Xdoclint:all", "-quiet")
-        addBooleanOption("Werror", true)
-    }
 }

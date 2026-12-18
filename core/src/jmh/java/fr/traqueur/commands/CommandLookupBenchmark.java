@@ -1,15 +1,38 @@
 package fr.traqueur.commands;
 
-import fr.traqueur.commands.api.models.Command;
-import fr.traqueur.commands.api.models.collections.CommandTree;
-import org.openjdk.jmh.annotations.*;
+import fr.traqueur.commands.command.Command;
+import fr.traqueur.commands.command.CommandBuilder;
+import fr.traqueur.commands.command.CommandNode;
+import fr.traqueur.commands.spi.CommandInput;
+import fr.traqueur.commands.spi.CommandRegistrar;
+import fr.traqueur.commands.spi.Dispatcher;
+import fr.traqueur.commands.spi.ExecutionScheduler;
+import fr.traqueur.commands.spi.MessageSink;
+import fr.traqueur.commands.spi.Platform;
+import fr.traqueur.commands.spi.PlatformLogger;
+import fr.traqueur.commands.spi.SenderAccess;
+import org.openjdk.jmh.annotations.Benchmark;
+import org.openjdk.jmh.annotations.BenchmarkMode;
+import org.openjdk.jmh.annotations.Fork;
+import org.openjdk.jmh.annotations.Level;
+import org.openjdk.jmh.annotations.Measurement;
+import org.openjdk.jmh.annotations.Mode;
+import org.openjdk.jmh.annotations.OutputTimeUnit;
+import org.openjdk.jmh.annotations.Param;
+import org.openjdk.jmh.annotations.Scope;
+import org.openjdk.jmh.annotations.Setup;
+import org.openjdk.jmh.annotations.State;
+import org.openjdk.jmh.annotations.Warmup;
 
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * The cost of finding and running a command: {@code N} root commands, each with a chain of subcommands up to
+ * {@code depth} levels, dispatched as the words a host passes.
+ */
 @State(Scope.Benchmark)
 @Measurement(iterations = 5, time = 1, timeUnit = TimeUnit.SECONDS)
 @Warmup(iterations = 3, time = 1, timeUnit = TimeUnit.SECONDS)
@@ -18,70 +41,92 @@ import java.util.concurrent.TimeUnit;
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
 public class CommandLookupBenchmark {
 
-    @Param({"1000", "10000", "50000"})
-    public int N;
+    @Param({"100", "1000", "10000"})
+    public int commands;
 
     @Param({"1", "2", "3"})
-    public int maxDepth;
+    public int depth;
 
-    private Map<String, DummyCommand> flatMap;
-    private CommandTree<DummyCommand, Object> tree;
-    private String[] rawLabels;
+    private Dispatcher<Object> dispatcher;
+    private CommandInput[] inputs;
 
     @Setup(Level.Trial)
     public void setup() {
-        flatMap = new HashMap<>(N);
-        tree = new CommandTree<>();
-
-        rawLabels = new String[N];
-        ThreadLocalRandom rnd = ThreadLocalRandom.current();
-
-        for (int i = 0; i < N; i++) {
-            int depth = 1 + rnd.nextInt(maxDepth);
-            StringBuilder sb = new StringBuilder();
-            for (int d = 0; d < depth; d++) {
-                if (d > 0) sb.append('.');
-                sb.append("cmd").append(rnd.nextInt(N * 10));
+        CommandManager<Object> manager = CommandManager.builder(new NoPlatform()).build();
+        inputs = new CommandInput[commands];
+        for (int i = 0; i < commands; i++) {
+            List<String> path = new ArrayList<>();
+            for (int level = 1; level < depth; level++) {
+                path.add("sub" + level);
             }
-            String label = sb.toString();
-            rawLabels[i] = label;
-
-            DummyCommand cmd = new DummyCommand(label);
-            flatMap.put(label, cmd);
-            tree.addCommand(label, cmd);
+            manager.register(chain("cmd" + i, path, 0));
+            List<String> words = new ArrayList<>(path);
+            words.add("42");
+            inputs[i] = CommandInput.tokens("cmd" + i, words);
         }
+        dispatcher = manager.dispatcher();
+    }
+
+    private static CommandNode<Object> chain(String name, List<String> path, int index) {
+        CommandBuilder<Object> builder = Command.named(name);
+        if (index == path.size()) {
+            return builder.argument("value", int.class).executes(context -> {
+            }).build();
+        }
+        return builder.subcommand(chain(path.get(index), path, index + 1)).build();
     }
 
     @Benchmark
-    public DummyCommand mapLookup() {
-        String raw = rawLabels[ThreadLocalRandom.current().nextInt(N)];
-        String[] segments = raw.split("\\.");
-        for (int len = segments.length; len > 0; len--) {
-            String key = String.join(".", Arrays.copyOf(segments, len));
-            DummyCommand c = flatMap.get(key);
-            if (c != null) {
-                return c;
-            }
-        }
-        return null;
+    public Dispatcher.Result dispatch() {
+        return dispatcher.dispatch("sender", inputs[ThreadLocalRandom.current().nextInt(commands)]);
     }
 
-    @Benchmark
-    public CommandTree.MatchResult<DummyCommand, Object> treeLookup() {
-        String raw = rawLabels[ThreadLocalRandom.current().nextInt(N)];
-        String[] parts = raw.split("\\.");
-        String base = parts[0];
-        String[] sub = Arrays.copyOfRange(parts, 1, parts.length);
-        return tree.findNode(base, sub).orElse(null);
-    }
+    /** A host that keeps nothing: the benchmark measures the core alone. */
+    private static final class NoPlatform implements Platform<Object> {
 
-    public static class DummyCommand extends Command<DummyCommand, Object> {
-        public DummyCommand(String name) {
-            super(null, name);
+        @Override
+        public String name() {
+            return "benchmark";
         }
 
         @Override
-        public void execute(Object s, fr.traqueur.commands.api.arguments.Arguments a) {
+        public Class<Object> senderType() {
+            return Object.class;
+        }
+
+        @Override
+        public SenderAccess<Object> senders() {
+            return (sender, permission) -> true;
+        }
+
+        @Override
+        public MessageSink<Object> messages() {
+            return (sender, message) -> {
+            };
+        }
+
+        @Override
+        public CommandRegistrar<Object> registrar() {
+            return (root, dispatcher) -> () -> {
+            };
+        }
+
+        @Override
+        public ExecutionScheduler scheduler() {
+            return ExecutionScheduler.callerThread();
+        }
+
+        @Override
+        public PlatformLogger logger() {
+            return new PlatformLogger() {
+                @Override
+                public void warn(String message) {
+                }
+
+                @Override
+                public void error(String message, Throwable cause) {
+                }
+            };
         }
     }
 }
