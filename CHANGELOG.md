@@ -5,10 +5,20 @@ new APIs, except where a section says otherwise.
 
 ## 6.0.0 (unreleased)
 
-A rewrite. The migration guide from 5.x comes with the release.
+A rewrite: see the [migration guide from 5.x](MIGRATION_v5_to_v6.md).
 
 ### Added
 
+- A new core: an immutable command model (`CommandNode`) written with a builder (`Command.named`), a
+  class (`CommandDefinition`) or annotations, and one dispatcher shared by every platform. Typed
+  parameters (`Parameter`, read with `context.get(parameter)` or by name), argument types with
+  ranges and a shape the hosts read (`ArgumentType`, `ArgumentTypes`), suggestions, requirements
+  that fail with a message, sender types, asynchronous commands, metadata for platforms and
+  addons, and a description of the commands (`CommandManager#describe`). Every message has a key
+  (`MessageKeys`) and its text comes from a `MessageSource`, given the locale of the sender; a
+  `FailureHandler` decides what each failure sends. A platform implements `Platform` and declares
+  the capabilities it gives to the addons; an addon (`Addon`) installs itself on the manager's
+  builder.
 - `platform-bukkit` on the 6.0 core (package `fr.traqueur.commands.bukkit`):
   `BukkitCommands.create(plugin)` registers the commands in the command map, under
   `<plugin>:<label>` too. A label held by another command stays with it, unless the command calls
@@ -38,6 +48,21 @@ A rewrite. The migration guide from 5.x comes with the release.
   and `RegisteredServer`, requirement `VelocityRequirements.onServer`, texts in
   `VelocityMessageKeys`. Compiled against the Velocity 4.4 API, for Java 21: it runs on Velocity
   3.3 and later.
+- `platform-jda` on the 6.0 core (package `fr.traqueur.commands.jda`): `JdaCommands.create(jda)`, or
+  `create(jda, guildId)` for the commands of one guild. A root command is a slash command per label,
+  a child a subcommand or a group, and a parameter an option of the type of its shape (bounded
+  numbers, choices, users, members, roles, channels, attachments), resolved by Discord. Discord's
+  limits are checked at `register`. The commands go to Discord in one request after a burst of
+  changes, and only when they changed; the manager owns the slash commands of its scope and keeps
+  the context menus. The sender is a `JdaSender` (`GuildSender`, `PrivateSender`) that replies to
+  the interaction; `Discord.EPHEMERAL` hides the replies from the others, and the messages of the
+  library are always ephemeral. An asynchronous command is deferred once its checks pass. The
+  permissions are Discord's, sent to Discord as the default permissions of the command, unless the
+  platform is given its own `JdaPermissions`. Requirements `JdaRequirements.inGuild` and `hasRole`,
+  texts in `JdaMessageKeys`.
+- A platform suite harness tells whether its host has commands of other plugins
+  (`TckHarness#hasForeignCommands()`) and completes the names of subcommands
+  (`TckHarness#completesSubcommands()`); the scenarios that need them are skipped otherwise.
 - `addon-brigadier` (package `fr.traqueur.commands.brigadier`): `Brigadier.addon()` registers the
   commands as Brigadier nodes on a platform that provides a `BrigadierBridge`, and refuses to
   install on one that does not. In `MessageMode.STRICT` (the default) every parameter is a typed
@@ -82,6 +107,12 @@ A rewrite. The migration guide from 5.x comes with the release.
 
 ### Removed
 
+- The 5.x API of the core (packages `fr.traqueur.commands.api` and `fr.traqueur.commands.impl`):
+  `CommandManager<T, S>`, `Command`, `CommandBuilder`, `Arguments`, `ArgumentConverter`,
+  `TabCompleter`, `Requirement`, `MessageHandler`, `MessageFormatter` and `CommandPlatform`. The
+  migration guide maps each to its 6.0 replacement.
+- The 5.x JDA API (`CommandManager`, `Command`, `JDAPlatform`, `JDAInteractionContext`,
+  `JDAArguments` and the requirements of `fr.traqueur.commands.jda.requirements`).
 - The 5.x Velocity API (`CommandManager`, `Command`, `VelocityExecutor`, `VelocitySenderResolver`
   of `fr.traqueur.commands.velocity`): `platform-velocity` no longer depends on `addon-adventure`.
 - `ComponentMessageFormatter` and `ComponentMessages` of the 5.x Adventure addon: see
