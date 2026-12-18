@@ -31,7 +31,9 @@ the arguments, checks the permission and the requirements, completes what the se
 messages; the platform only connects it to its host. On Paper and Velocity the same command becomes Brigadier
 nodes, and on Discord a slash command whose options Discord checks itself.
 
-[![A demo of CommandsAPI](docs/media/commandsapi.jpg)](https://github.com/Traqueur-dev/CommandsAPI/raw/main/docs/media/commandsapi.mp4)
+[![A 36-second demo: one /remind command, the same error and the same answer on Paper, Velocity and Discord](docs/media/commandsapi.jpg)](https://github.com/Traqueur-dev/CommandsAPI/raw/main/docs/media/commandsapi.mp4)
+
+[Watch the 36-second demo](https://github.com/Traqueur-dev/CommandsAPI/raw/main/docs/media/commandsapi.mp4)
 
 ## Installation
 
