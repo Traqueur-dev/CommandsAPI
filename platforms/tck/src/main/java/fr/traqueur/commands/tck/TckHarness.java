@@ -107,6 +107,28 @@ public interface TckHarness<S> {
     }
 
     /**
+     * Tells whether other plugins, or the host itself, register commands next to the manager's, so that a label
+     * can already be in use. A host where the manager owns every command of its scope, such as the slash
+     * commands of a Discord bot, does not: the scenarios of labels in use are then skipped.
+     *
+     * @return {@code true} by default
+     */
+    default boolean hasForeignCommands() {
+        return true;
+    }
+
+    /**
+     * Tells whether the host asks the manager to complete the names of subcommands. A host that shows them from
+     * the schema it was given, such as the Discord client, does not ask, and cannot hide one per sender: the
+     * scenario of subcommand completion is then skipped. The values of the arguments are always completed.
+     *
+     * @return {@code true} by default
+     */
+    default boolean completesSubcommands() {
+        return true;
+    }
+
+    /**
      * Completes the manager of each scenario, such as with the addon that the platform runs with.
      *
      * @param builder the builder of the manager, with the scenario's texts already given

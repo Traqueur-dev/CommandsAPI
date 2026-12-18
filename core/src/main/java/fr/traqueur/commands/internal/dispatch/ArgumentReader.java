@@ -59,6 +59,12 @@ final class ArgumentReader<S> {
 
     Reading read(S sender, Route<S> route, Map<String, Object> named) {
         BoundCommand<S> command = route.target();
+        // A value the command has no parameter for, as from a host that still knows an older version of it
+        for (String name : named.keySet()) {
+            if (command.node().parameter(name).isEmpty()) {
+                return usage(route);
+            }
+        }
         Map<String, Object> values = new HashMap<>();
         for (Parameter<?> parameter : command.node().parameters()) {
             Object value = named.get(parameter.name());

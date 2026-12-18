@@ -1,72 +1,84 @@
 package fr.traqueur.commands.test;
 
-import fr.traqueur.commands.jda.CommandManager;
-import fr.traqueur.commands.test.commands.*;
+import fr.traqueur.commands.CommandManager;
+import fr.traqueur.commands.argument.ArgumentTypes;
+import fr.traqueur.commands.command.Command;
+import fr.traqueur.commands.command.Parameter;
+import fr.traqueur.commands.jda.Discord;
+import fr.traqueur.commands.jda.JdaCommands;
+import fr.traqueur.commands.jda.JdaSender;
+import fr.traqueur.commands.test.commands.ModerationCommand;
+import fr.traqueur.commands.test.commands.UserInfoCommand;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
-import net.dv8tion.jda.api.requests.GatewayIntent;
-
-import java.util.logging.Logger;
+import net.dv8tion.jda.api.entities.User;
 
 /**
- * Test bot to demonstrate the JDA CommandsAPI.
- * <p>
- * To run this bot:
- * 1. Set the DISCORD_BOT_TOKEN environment variable
- * 2. Set the DISCORD_GUILD_ID environment variable (optional, for testing)
- * 3. Run with: ./gradlew :jda-test-bot:runBot
+ * A bot that shows the Discord platform.
+ *
+ * <p>{@code DISCORD_BOT_TOKEN} is the token of the bot. With {@code DISCORD_GUILD_ID}, the commands are those of
+ * one guild, which Discord shows at once; without it, they are global.</p>
  */
-public class TestBot {
+public final class TestBot {
 
-    private static final Logger LOGGER = Logger.getLogger(TestBot.class.getName());
-
-    public TestBot(String token) throws InterruptedException {
-        LOGGER.info("Starting Discord bot...");
-
-        // Build JDA instance
-        JDA jda = JDABuilder.createDefault(token)
-                .enableIntents(GatewayIntent.GUILD_MEMBERS, GatewayIntent.MESSAGE_CONTENT)
-                .build()
-                .awaitReady();
-
-        LOGGER.info("Bot is ready! Logged in as: " + jda.getSelfUser().getAsTag());
-
-        // Create command manager
-        CommandManager<TestBot> commandManager = new CommandManager<>(this, jda, LOGGER);
-        commandManager.setDebug(true);
-
-        commandManager.registerCommand(new PingCommand(this));
-        commandManager.registerCommand(new UserInfoCommand(this));
-        commandManager.registerCommand(new MathCommand(this));
-        commandManager.registerCommand(new GreetCommand(this));
-        commandManager.registerCommand(new AdminCommand(this));
-
-        // Sync commands
-        String guildId = System.getenv("DISCORD_GUILD_ID");
-        if (guildId != null && !guildId.isEmpty()) {
-            LOGGER.info("Syncing commands to guild " + guildId + " (instant update)...");
-            commandManager.syncCommandsToGuild(guildId);
-        } else {
-            LOGGER.info("Syncing commands globally (may take up to 1 hour)...");
-            commandManager.syncCommands();
-        }
-
-        LOGGER.info("Bot is fully operational!");
+    private TestBot() {
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws InterruptedException {
         String token = System.getenv("DISCORD_BOT_TOKEN");
-        if (token == null || token.isEmpty()) {
-            LOGGER.severe("DISCORD_BOT_TOKEN environment variable not set!");
-            LOGGER.info("Please set your Discord bot token with: export DISCORD_BOT_TOKEN=your_token_here");
+        if (token == null || token.isBlank()) {
+            System.err.println("Set DISCORD_BOT_TOKEN to the token of the bot.");
             return;
         }
+        JDA jda = JDABuilder.createLight(token).build().awaitReady();
+        String guild = System.getenv("DISCORD_GUILD_ID");
+        CommandManager<JdaSender> commands = guild == null || guild.isBlank()
+                ? JdaCommands.create(jda)
+                : JdaCommands.create(jda, Long.parseUnsignedLong(guild));
 
-        try {
-            new TestBot(token);
-        } catch (Exception e) {
-            LOGGER.severe("Failed to start bot: " + e.getMessage());
-            e.printStackTrace();
-        }
+        // Builder
+        commands.register(Command.<JdaSender>named("ping")
+                .description("Measures the latency of the bot")
+                .executes(context -> context.sender().reply("Pong: " + jda.getGatewayPing() + " ms"))
+                .build());
+
+        commands.register(Command.<JdaSender>named("greet")
+                .description("Greets a user, for your eyes only")
+                .metadata(Discord.EPHEMERAL, true)
+                .argument(Parameter.required("user", User.class).withDescription("Who to greet"))
+                .argument(Parameter.optional("times", ArgumentTypes.<JdaSender>integer(1, 5), 1)
+                        .withDescription("How many times"))
+                .executes(context -> {
+                    User user = context.get("user");
+                    int times = context.get("times");
+                    context.sender().reply(("Hello " + user.getAsMention() + "! ").repeat(times).strip());
+                })
+                .build());
+
+        commands.register(Command.<JdaSender>named("math")
+                .description("Small calculations")
+                .subcommand(Command.<JdaSender>named("add")
+                        .description("Adds two numbers")
+                        .argument("a", double.class)
+                        .argument("b", double.class)
+                        .executes(context -> {
+                            double a = context.get("a");
+                            double b = context.get("b");
+                            context.sender().reply(a + " + " + b + " = " + (a + b));
+                        }))
+                .subcommand(Command.<JdaSender>named("divide")
+                        .description("Divides a number by another")
+                        .argument("a", double.class)
+                        .argument("b", ArgumentTypes.<JdaSender>decimal(0.001, 1_000_000))
+                        .executes(context -> {
+                            double a = context.get("a");
+                            double b = context.get("b");
+                            context.sender().reply(a + " / " + b + " = " + (a / b));
+                        }))
+                .build());
+
+        // Classes
+        commands.register(new UserInfoCommand());
+        commands.register(new ModerationCommand());
     }
 }
