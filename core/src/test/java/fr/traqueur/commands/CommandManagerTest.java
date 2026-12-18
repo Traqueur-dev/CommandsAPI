@@ -125,6 +125,19 @@ class CommandManagerTest {
     }
 
     @Test
+    void aNamedValueWithoutItsParameterShowsTheUsage() {
+        CommandManager<Sender> commands = CommandManager.builder(platform).build();
+        List<String> runs = new ArrayList<>();
+        commands.register(command("give").argument("amount", int.class).executes(context -> runs.add("give")).build());
+
+        Dispatcher.Result result = commands.dispatcher().dispatch(new Sender("a"),
+                CommandInput.named(List.of("give"), Map.of("amount", "2", "target", "bob")));
+
+        assertInstanceOf(CommandFailure.Usage.class, assertInstanceOf(Dispatcher.Result.Rejected.class, result).failure());
+        assertEquals(List.of(), runs);
+    }
+
+    @Test
     void aNamedValueOfTheWrongTypeIsAnError() {
         CommandManager<Sender> commands = CommandManager.builder(platform).build();
         commands.register(command("give").argument("amount", int.class).build());

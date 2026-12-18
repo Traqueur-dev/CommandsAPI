@@ -4,6 +4,7 @@ import fr.traqueur.commands.CommandManager;
 import fr.traqueur.commands.argument.ArgumentTypes;
 import fr.traqueur.commands.command.Command;
 import fr.traqueur.commands.command.CommandBuilder;
+import fr.traqueur.commands.command.CommandNode;
 import fr.traqueur.commands.command.Parameter;
 import fr.traqueur.commands.message.MessageKey;
 import fr.traqueur.commands.message.MessageKeys;
@@ -21,6 +22,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * The scenarios every platform must pass, so that a command behaves the same everywhere.
@@ -252,15 +254,20 @@ public abstract class PlatformTck<S> {
         assertEquals(List.of("backup"), runs);
     }
 
-    @Test
-    void suggestionsGiveTheVisibleSubcommandsAndTheArgumentValues() {
-        commands.register(Command.<S>named("shop")
+    private CommandNode<S> shop() {
+        return Command.<S>named("shop")
                 .subcommand(command("buy")
                         .argument("item", String.class)
                         .suggests("item", SuggestionProvider.of("apple", "apricot", "bread")))
                 .subcommand(command("bank"))
                 .subcommand(command("admin").permission("tck.admin"))
-                .build());
+                .build();
+    }
+
+    @Test
+    void suggestionsGiveTheVisibleSubcommands() {
+        assumeTrue(harness.completesSubcommands(), "the host completes the subcommands itself");
+        commands.register(shop());
         S player = harness.player("alice");
 
         // A host may sort the suggestions, as Brigadier does: their order is its own.
@@ -268,8 +275,14 @@ public abstract class PlatformTck<S> {
         assertEquals(2, harness.suggest(player, "shop b").size());
         assertEquals(Set.of("buy", "bank"), Set.copyOf(harness.suggest(player, "shop ")));
         assertEquals(2, harness.suggest(player, "shop ").size());
-        assertEquals(List.of("apple", "apricot"), harness.suggest(player, "shop buy ap"));
         assertEquals(List.of("admin"), harness.suggest(harness.player("op", "tck.admin"), "shop a"));
+    }
+
+    @Test
+    void suggestionsGiveTheArgumentValues() {
+        commands.register(shop());
+
+        assertEquals(List.of("apple", "apricot"), harness.suggest(harness.player("alice"), "shop buy ap"));
     }
 
     @Test
@@ -289,6 +302,7 @@ public abstract class PlatformTck<S> {
 
     @Test
     void aTakenLabelIsGivenBackOnUnregister() {
+        assumeTrue(harness.hasForeignCommands(), "the host has no commands but the manager's");
         harness.registerForeignCommand("spawn");
         commands.register(command("spawn").takeOverLabel().build());
 
@@ -306,6 +320,7 @@ public abstract class PlatformTck<S> {
 
     @Test
     void aLabelInUseIsKeptByDefault() {
+        assumeTrue(harness.hasForeignCommands(), "the host has no commands but the manager's");
         harness.registerForeignCommand("spawn");
         commands.register(command("spawn").build());
 

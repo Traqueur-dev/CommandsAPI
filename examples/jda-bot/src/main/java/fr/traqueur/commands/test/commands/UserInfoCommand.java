@@ -1,58 +1,32 @@
 package fr.traqueur.commands.test.commands;
 
-import fr.traqueur.commands.jda.Command;
-import fr.traqueur.commands.jda.JDAArguments;
-import fr.traqueur.commands.jda.JDAInteractionContext;
-import fr.traqueur.commands.test.TestBot;
-import net.dv8tion.jda.api.EmbedBuilder;
-import net.dv8tion.jda.api.entities.IMentionable;
+import fr.traqueur.commands.command.CommandContext;
+import fr.traqueur.commands.command.CommandDefinition;
+import fr.traqueur.commands.command.Parameter;
+import fr.traqueur.commands.jda.GuildSender;
+import fr.traqueur.commands.jda.JdaSender;
 import net.dv8tion.jda.api.entities.Member;
-import net.dv8tion.jda.api.entities.User;
-import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 
-import java.awt.*;
 import java.time.format.DateTimeFormatter;
 
-/**
- * Command that displays information about a user.
- */
-public class UserInfoCommand extends Command<TestBot> {
+/** Shows a member of the server; for servers only, so Discord hides it in direct messages. */
+public final class UserInfoCommand extends CommandDefinition<JdaSender> {
 
-    public UserInfoCommand(TestBot bot) {
-        super(bot, "userinfo");
-        this.setDescription("Get information about a user");
-        this.setGameOnly(true); // Guild-only command
-        this.addOptionalArgs("user", Member.class);
+    private final Parameter<Member> target = parameter(Parameter.optional("member", Member.class)
+            .withDescription("The member to show; you by default"));
+
+    public UserInfoCommand() {
+        super("userinfo");
+        description("Shows a member of the server");
+        senderType(GuildSender.class);
     }
 
     @Override
-    public void execute(JDAInteractionContext context, JDAArguments arguments) {
-        SlashCommandInteractionEvent event = (SlashCommandInteractionEvent) context.getEvent();
-        JDAArguments jdaArgs = jda(arguments);
-
-        // Get the target user (defaults to the command executor)
-        Member member = jdaArgs.<Member>getOptional("user").orElse(event.getMember());
-        if (member == null) {
-            jdaArgs.reply("User not found in this server!");
-            return;
-        }
-        User user = member.getUser();
-
-        // Build embed
-        EmbedBuilder embed = new EmbedBuilder()
-                .setTitle("User Information")
-                .setThumbnail(user.getEffectiveAvatarUrl())
-                .setColor(member.getColor() != null ? member.getColor() : Color.BLUE)
-                .addField("Username", user.getName(), true)
-                .addField("Display Name", member.getEffectiveName(), true)
-                .addField("ID", user.getId(), true)
-                .addField("Account Created", user.getTimeCreated().format(DateTimeFormatter.RFC_1123_DATE_TIME), false)
-                .addField("Joined Server", member.getTimeJoined().format(DateTimeFormatter.RFC_1123_DATE_TIME), false)
-                .addField("Roles", member.getRoles().isEmpty() ? "None" :
-                        member.getRoles().stream().map(IMentionable::getAsMention).limit(10)
-                                .reduce((a, b) -> a + ", " + b).orElse("None"), false)
-                .setFooter("Requested by " + event.getUser().getName(), event.getUser().getEffectiveAvatarUrl());
-
-        event.replyEmbeds(embed.build()).queue();
+    protected void execute(CommandContext<JdaSender> context) {
+        GuildSender sender = (GuildSender) context.sender();
+        Member member = context.find(target).orElse(sender.member());
+        sender.reply(member.getEffectiveName() + " joined on "
+                + member.getTimeJoined().format(DateTimeFormatter.ISO_LOCAL_DATE)
+                + " and has " + member.getRoles().size() + " roles.");
     }
 }
