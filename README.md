@@ -1,125 +1,17 @@
 # CommandsAPI
 
-**CommandsAPI** is a Java library for typed commands that behave the same on every platform: Bukkit, Spigot
-and Paper servers, Velocity proxies and Discord bots (JDA). You write a command once, as a builder, a class or
-annotated methods. The core parses its arguments, checks its permission and requirements, completes it and
-sends its messages. The platform only connects it to its host.
+[![Maven Central](https://img.shields.io/maven-central/v/dev.traqueur.commands/core?label=Maven%20Central)](https://central.sonatype.com/namespace/dev.traqueur.commands)
+[![CI](https://github.com/Traqueur-dev/CommandsAPI/actions/workflows/ci.yml/badge.svg)](https://github.com/Traqueur-dev/CommandsAPI/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Java 21+](https://img.shields.io/badge/Java-21%2B-orange)
 
-https://github.com/user-attachments/assets/564621ab-6713-4bd9-bdbe-365e8754abd7
-
-> Coming from 5.x? Read the [migration guide](MIGRATION_v5_to_v6.md): 6.0 is a rewrite, with new coordinates.
-
----
-
-## Modules
-
-All modules are published on Maven Central under the group `dev.traqueur.commands`. Their Java packages stay
-`fr.traqueur.commands`.
-
-| Artifact | What it is |
-|---|---|
-| `core` | The command model, the argument types, the requirements, the messages and the dispatcher. It depends on nothing. |
-| `platform-bukkit` | Bukkit, Spigot and Paper (1.20.5 and later), with Folia. |
-| `platform-velocity` | Velocity 3.3 and later. |
-| `platform-jda` | Discord slash commands with JDA 6. |
-| `addon-brigadier` | Registers the commands as Brigadier nodes (Paper, Velocity). |
-| `addon-annotations` | Commands written as annotated methods. |
-| `addon-adventure` | Messages written in MiniMessage, sent as Adventure components. |
-| `platform-tck` | The JUnit suite every platform passes, for your own platform. |
-| `bom` | Aligns the versions of the modules. |
-
-An addon depends on the core alone. A platform provides what an addon needs (Paper and Velocity provide
-Brigadier and the Adventure audiences), and the platform does not depend on the addon: it loads that support
-only when a manager installs the addon.
-
----
-
-## Installation
-
-Java 21 or later.
-
-### Gradle (Kotlin DSL)
-
-```kotlin
-dependencies {
-    implementation(platform("dev.traqueur.commands:bom:6.0.0"))
-    implementation("dev.traqueur.commands:platform-bukkit") // or platform-velocity, platform-jda
-    // optional
-    implementation("dev.traqueur.commands:addon-brigadier")
-    implementation("dev.traqueur.commands:addon-annotations")
-    implementation("dev.traqueur.commands:addon-adventure")
-}
-```
-
-### Maven
-
-```xml
-<dependencyManagement>
-    <dependencies>
-        <dependency>
-            <groupId>dev.traqueur.commands</groupId>
-            <artifactId>bom</artifactId>
-            <version>6.0.0</version>
-            <type>pom</type>
-            <scope>import</scope>
-        </dependency>
-    </dependencies>
-</dependencyManagement>
-
-<dependencies>
-    <dependency>
-        <groupId>dev.traqueur.commands</groupId>
-        <artifactId>platform-bukkit</artifactId>
-    </dependency>
-</dependencies>
-```
-
-> ⚠️ A Minecraft plugin shades the library: **relocate** `fr.traqueur.commands`, so that two plugins do not
-> share one copy. The platforms find their optional support by class name, which relocation rewrites as well.
-
----
-
-## Creating the manager
-
-A `CommandManager` holds the commands of a plugin or a bot. Create it once, at start-up.
-
-```java
-// Spigot: the command map
-CommandManager<CommandSender> commands = BukkitCommands.create(this);
-
-// Paper: Brigadier nodes, and messages in MiniMessage
-CommandManager<CommandSender> commands = BukkitCommands.builder(this)
-        .install(Brigadier.addon())
-        .install(Adventure.miniMessage())
-        .build();
-
-// Velocity
-CommandManager<CommandSource> commands = VelocityCommands.builder(this, proxy, logger)
-        .install(Brigadier.addon())
-        .build();
-
-// Discord, global commands or the commands of one guild
-CommandManager<JdaSender> commands = JdaCommands.create(jda);
-CommandManager<JdaSender> commands = JdaCommands.create(jda, guildId);
-```
-
-The builder also takes the texts of the messages (`messages`), the failure handler (`failures`) and argument
-types (`argumentType`).
-
----
-
-## Writing a command
-
-The three ways to write a command produce the same command and give the same result on every platform.
-
-### Builder
+**Typed commands written once, with the same behaviour on Bukkit, Paper, Velocity and Discord.**
 
 ```java
 Parameter<Player> target = Parameter.required("target", Player.class);
 Parameter<Integer> amount = Parameter.optional("amount", ArgumentTypes.integer(1, 64), 1);
 
 commands.register(Command.<CommandSender>named("give")
-        .description("Gives diamonds")
         .permission("shop.give")
         .argument(target)
         .argument(amount)
@@ -128,190 +20,117 @@ commands.register(Command.<CommandSender>named("give")
         .build());
 ```
 
-`context.get(parameter)` is typed. `context.get("amount")` reads a value by name.
+`/give Steve 100` answers:
 
-### Class
-
-```java
-final class GiveCommand extends CommandDefinition<CommandSender> {
-
-    private final Parameter<Player> target = required("target", Player.class);
-    private final Parameter<Integer> amount = optional("amount", ArgumentTypes.integer(1, 64), 1);
-
-    GiveCommand() {
-        super("give");
-        description("Gives diamonds");
-        permission("shop.give");
-        subcommand(new GiveAllCommand());
-    }
-
-    @Override
-    protected void execute(CommandContext<CommandSender> context) {
-        context.get(target).getInventory().addItem(new ItemStack(Material.DIAMOND, context.get(amount)));
-    }
-}
-
-commands.register(new GiveCommand());
+```
+100 is too large: the maximum is 64.
 ```
 
-### Annotations (`addon-annotations`)
+A command is a tree of typed parameters, written as a builder, a class or annotated methods. The core parses
+the arguments, checks the permission and the requirements, completes what the sender types and sends the
+messages; the platform only connects it to its host. On Paper and Velocity the same command becomes Brigadier
+nodes, and on Discord a slash command whose options Discord checks itself.
 
-```java
-@Command("warp")
-@Description("Lists the warps")
-final class WarpCommand {
+[![A demo of CommandsAPI](docs/media/commandsapi.jpg)](https://github.com/Traqueur-dev/CommandsAPI/raw/main/docs/media/commandsapi.mp4)
 
-    @Execute
-    void list(CommandSender sender) { ... }
+## Installation
 
-    @Subcommand("set")
-    @Permission("warp.set")
-    void set(Player sender, String name, @Range(min = 0, max = 10) @Default("0") int cost) { ... }
+CommandsAPI is on Maven Central and needs Java 21. Pick the platform of your host; it brings the core with it.
 
-    @Subcommand("go")
-    void go(Player sender, @Suggest("names") String name) { ... }
-
-    List<String> names(CommandSender sender, String input) { ... }
-}
-
-Annotations.of(commands).register(new WarpCommand());
-```
-
-The first parameter is the sender: its type sets who may run the command. Every method is checked at
-`register`. A mistake names the method and the parameter at fault, and nothing is registered. Compile with
-`-parameters` to name the arguments after the Java parameters, or name them with `@Arg("name")`.
+Gradle (Kotlin DSL):
 
 ```kotlin
-tasks.withType<JavaCompile>().configureEach { options.compilerArgs.add("-parameters") }
+dependencies {
+    implementation(platform("dev.traqueur.commands:bom:6.0.0"))
+    implementation("dev.traqueur.commands:platform-bukkit")
+    // or platform-velocity, platform-jda; addons: addon-brigadier, addon-annotations, addon-adventure
+}
 ```
 
----
+Maven:
 
-## Arguments
-
-- **Types**:
-  - `ArgumentTypes` gives words, greedy strings, bounded integers and decimals, booleans, UUIDs, durations,
-    enums and choices;
-  - a platform adds its own: `Player`, `OfflinePlayer` and `World` on Bukkit; `Player` and `RegisteredServer`
-    on Velocity; `User`, `Member`, `Role`, channels and attachments on Discord;
-  - a parameter of one of these classes needs no type.
-- **Optional, greedy**:
-  - `Parameter.optional(name, type, default)`;
-  - `.asGreedy()` takes the rest of the line.
-- **Suggestions**:
-  - `.suggests("name", SuggestionProvider.of("a", "b"))`;
-  - or a type that overrides `suggest`.
-- **Your own type**: implement `ArgumentType<S, T>` and register it with `argumentType(Type.class, type)` on the
-  builder. Parsing returns `ParseResult.success(value)` or `ParseResult.failure(key, input)`.
-  - Its `shape()` tells the hosts what the argument looks like: a word, a number range, a choice…
-  - Brigadier builds its native argument from the shape, and Discord the type of its option.
-
----
-
-## Who may run a command
-
-- **`permission("node")`**: a sender without it is refused, and the command is hidden from them. The
-  permission of a command also guards its subcommands.
-- **`senderType(Player.class)`**: the command is for players only (`GuildSender` on Discord: for servers
-  only).
-- **`requires(requirement)`**: any condition, with its own message:
-  - `Requirement.of(predicate, message)`;
-  - or one of the platform's: `BukkitRequirements.inWorld`, `inZone`; `VelocityRequirements.onServer`;
-    `JdaRequirements.hasRole`, `inGuild`.
-
----
-
-## Messages
-
-Every message the library sends has a key: `MessageKeys` for the core, `BukkitMessageKeys`,
-`VelocityMessageKeys` and `JdaMessageKeys` for the platforms. Give your own texts, with their `{values}`:
-
-```java
-BukkitCommands.builder(this)
-        .messages(MessageSource.of(Map.of(
-                MessageKeys.NO_PERMISSION.id(), "&cYou need {permission}.",
-                MessageKeys.USAGE.id(), "&7Usage: {usage}")))
-        .build();
+```xml
+<dependency>
+    <groupId>dev.traqueur.commands</groupId>
+    <artifactId>platform-bukkit</artifactId>
+    <version>6.0.0</version>
+</dependency>
 ```
 
-- A `MessageSource` receives the locale of the sender, to translate.
-- The texts are looked up in this order: the plugin's, the addons', the platform's, then the core's.
-- `failures(...)` replaces the failure handler, to answer a failure differently or not at all.
-- With `addon-adventure`, the texts are MiniMessage. What the sender typed is escaped. The components go to the
-  sender's audience on Paper and Velocity; elsewhere the plain text is sent.
+A Minecraft plugin shades the library: relocate `fr.traqueur.commands`. First time?
+[Getting started](docs/getting-started.md) writes a Paper plugin with its first command. Upgrading from 5.x?
+See [MIGRATING.md](MIGRATING.md).
 
----
+## Why not the host's API directly?
 
-## Labels in use, asynchronous commands, descriptions
+Bukkit gives a label and an array of strings, Brigadier a tree of nodes, and Discord the options of an
+interaction. On each, a plugin parses its numbers, checks its permissions, answers its errors and completes
+its arguments again, in a different way. CommandsAPI is that layer, written once: a typed model of the
+commands, one dispatcher, and messages with keys. The behaviour comes from the core, so a platform suite checks
+that every platform gives the same result.
 
-- **Labels in use**:
-  - a label another plugin, or the server, already holds is left to it;
-  - `takeOverLabel()` takes it. On Bukkit, the holder keeps its namespaced label and gets the plain one back
-    when the command is unregistered.
-- **Asynchronous commands**: `async()` runs a command once its checks pass:
-  - on Bukkit, on the scheduler (Folia's on Folia);
-  - on Velocity, on the proxy's;
-  - on Discord, on a virtual thread, after deferring the answer.
-- **Descriptions**: `commands.describe()` describes every command and subcommand (path, aliases, usage,
-  permission, arguments), for a help command or a web page.
-- **Unregistering**:
-  - `unregister(name)` and `unregisterAll()` remove the commands from the host;
-  - `replace(command)` swaps one.
+## What it does
 
----
+**Write a command**
+- a builder, a class extending `CommandDefinition`, or annotated methods; the three give the same command;
+- subcommands, aliases, descriptions and usages;
+- typed parameters, read with `context.get(parameter)`, or by name.
 
-## Platform notes
+→ [Commands](docs/commands.md) · [Annotations](docs/annotations.md)
 
-- **Paper**:
-  - with `Brigadier.addon()`, the client colours the arguments and refuses a wrong value itself, and a player
-    is a vanilla selector;
-  - Paper builds its command tree once the plugins are enabled: register in `onEnable`;
-  - a command added later answers after the next `/minecraft:reload`.
-- **Discord**:
-  - a command is a slash command and its parameters are options; Discord's limits are checked at `register`;
-  - the changes go to Discord in one request, and only when they changed;
-  - the manager owns the slash commands of its scope; the commands of the context menus are kept;
-  - Discord runs only the subcommands of a command that has some;
-  - `Discord.EPHEMERAL` makes the replies of `sender.reply(...)` visible to the sender only;
-  - the permissions are Discord's (`BAN_MEMBERS`…) unless the platform is given its own `JdaPermissions`.
+**Typed arguments**
+- whole numbers and decimals with ranges, booleans, choices, enums, UUIDs and durations;
+- players, worlds, servers, Discord users, roles and channels from the platforms;
+- optional arguments with defaults, greedy text, suggestions, and your own types.
 
----
+→ [Arguments](docs/arguments.md)
 
-## Your own platform
+**Who may run it**
+- permissions, which also hide the command from those without them;
+- sender types: players only, Discord servers only;
+- requirements with their own message.
 
-A platform implements `Platform<S>`:
+→ [Permissions and requirements](docs/permissions.md)
 
-| Method | What it says about the host |
-|---|---|
-| `senders()` | permission and locale of a sender |
-| `messages()` | how a message is sent |
-| `registrar()` | how a root command reaches the host, which calls the `Dispatcher` back |
-| `scheduler()` | where asynchronous commands run |
-| `logger()` | where problems are logged |
+**Messages**
+- every message has a key and values; give your texts, per locale;
+- MiniMessage with `addon-adventure`, with what the sender typed escaped;
+- a failure handler decides what each failure sends.
 
-`contribute` adds argument types, `texts` the texts of its message keys, `capabilities` what it offers to
-the addons. Parsing, checks, completion, messages, annotations and descriptions come from the core.
+→ [Messages](docs/messages.md)
 
-Then extend `PlatformTck` from `platform-tck` in your tests. It runs the same scenarios as Bukkit, Velocity and
-JDA: registration, aliases, subcommands, permissions, requirements, arguments, exceptions, suggestions and
-unregistering.
+**Every host**
+- Bukkit, Spigot, Paper and Folia: the command map, or Brigadier nodes on Paper;
+- Velocity, with Brigadier;
+- Discord slash commands with JDA, sent to Discord only when they change.
 
----
+→ [Bukkit and Paper](docs/bukkit.md) · [Velocity](docs/velocity.md) · [Discord](docs/discord.md)
 
-## Examples
+**Your own platform**
+- a platform implements a few methods; parsing, checks, completion and messages come from the core;
+- `platform-tck` runs the same scenarios as the bundled platforms.
 
-`examples/` holds a Spigot plugin, a Paper plugin with Brigadier and MiniMessage, a Velocity plugin and a
-Discord bot, all compiled by every build.
+→ [Writing a platform](docs/custom-platform.md)
 
-## Development
+## Known limits
 
-```bash
-./gradlew build                  # tests, Javadoc, architecture check
-./gradlew publishToMavenLocal    # 6.0.0-SNAPSHOT in ~/.m2
-```
+- **Paper builds its command tree once the plugins are enabled.** With Brigadier, a command registered later
+  answers after the next `/minecraft:reload`.
+- **Velocity cannot give a taken label back** to the command that held it.
+- **Discord**: the manager owns every slash command of its scope; aliases are separate slash commands, which
+  count towards Discord's 100; a command with subcommands runs only them, two levels deep at most.
+- **Adventure components** need a platform that provides audiences: Paper and Velocity do, Spigot does not and
+  gets the plain text.
+- **Tested versions**: the Spigot and Paper 26.3 API (servers from 1.20.5), the Velocity 4.4 API (proxies from
+  3.3), JDA 6.1.
 
-The Bukkit and Velocity tests run on Java 25; Gradle downloads it if needed.
+## Contributing
+
+Issues and pull requests are welcome. `./gradlew build` runs the tests of every module, the Javadoc and the
+architecture check; the Bukkit and Velocity tests run on Java 25, which Gradle downloads if needed. The
+`examples/` folder holds a Spigot plugin, a Paper plugin, a Velocity plugin and a Discord bot, compiled by every
+build.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+[MIT](LICENSE)

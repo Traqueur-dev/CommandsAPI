@@ -5,7 +5,7 @@ new APIs, except where a section says otherwise.
 
 ## 6.0.0 (unreleased)
 
-A rewrite: see the [migration guide from 5.x](MIGRATION_v5_to_v6.md).
+A rewrite: see the [migration guide from 5.x](MIGRATING.md).
 
 ### Added
 
