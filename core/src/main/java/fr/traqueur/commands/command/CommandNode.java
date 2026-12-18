@@ -35,24 +35,21 @@ public final class CommandNode<S> {
     private final LabelPolicy labelPolicy;
     private final Metadata metadata;
 
-    CommandNode(String name, List<String> aliases, String description, String usage, String permission,
-                List<Requirement<S>> requirements, Class<? extends S> senderType, List<Parameter<?>> parameters,
-                Map<String, SuggestionProvider<S>> suggestions, CommandExecutor<S> executor,
-                List<CommandNode<S>> children, boolean async, LabelPolicy labelPolicy, Metadata metadata) {
-        this.name = name;
-        this.aliases = List.copyOf(aliases);
-        this.description = description;
-        this.usage = usage;
-        this.permission = permission;
-        this.requirements = List.copyOf(requirements);
-        this.senderType = senderType;
-        this.parameters = List.copyOf(parameters);
-        this.suggestions = Map.copyOf(suggestions);
-        this.executor = executor;
+    CommandNode(CommandBuilder<S> source, List<CommandNode<S>> children) {
+        this.name = source.name;
+        this.aliases = List.copyOf(source.aliases);
+        this.description = source.description;
+        this.usage = source.usage;
+        this.permission = source.permission;
+        this.requirements = List.copyOf(source.requirements);
+        this.senderType = source.senderType;
+        this.parameters = List.copyOf(source.parameters);
+        this.suggestions = Map.copyOf(source.suggestions);
+        this.executor = source.executor;
         this.children = List.copyOf(children);
-        this.async = async;
-        this.labelPolicy = labelPolicy;
-        this.metadata = metadata;
+        this.async = source.async;
+        this.labelPolicy = source.labelPolicy;
+        this.metadata = source.metadata;
     }
 
     /**

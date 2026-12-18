@@ -27,20 +27,21 @@ import java.util.function.Function;
  */
 public final class CommandBuilder<S> {
 
-    private final String name;
-    private final List<String> aliases = new ArrayList<>();
-    private String description = "";
-    private String usage;
-    private String permission;
-    private final List<Requirement<S>> requirements = new ArrayList<>();
-    private Class<? extends S> senderType;
-    private final List<Parameter<?>> parameters = new ArrayList<>();
-    private final Map<String, SuggestionProvider<S>> suggestions = new LinkedHashMap<>();
-    private CommandExecutor<S> executor;
+    // Package-private: the node copies them when it is built.
+    final String name;
+    final List<String> aliases = new ArrayList<>();
+    String description = "";
+    String usage;
+    String permission;
+    final List<Requirement<S>> requirements = new ArrayList<>();
+    Class<? extends S> senderType;
+    final List<Parameter<?>> parameters = new ArrayList<>();
+    final Map<String, SuggestionProvider<S>> suggestions = new LinkedHashMap<>();
+    CommandExecutor<S> executor;
     private final List<Function<String, CommandNode<S>>> children = new ArrayList<>();
-    private boolean async;
-    private LabelPolicy labelPolicy = LabelPolicy.KEEP_EXISTING;
-    private Metadata metadata = Metadata.empty();
+    boolean async;
+    LabelPolicy labelPolicy = LabelPolicy.KEEP_EXISTING;
+    Metadata metadata = Metadata.empty();
 
     CommandBuilder(String name) {
         this.name = Names.check(name, "command name");
@@ -262,8 +263,7 @@ public final class CommandBuilder<S> {
         if (executor == null && nodes.isEmpty()) {
             throw new InvalidCommandException(path, "it has neither an executor nor subcommands");
         }
-        return new CommandNode<>(name, aliases, description, usage, permission, requirements, senderType,
-                parameters, suggestions, executor, nodes, async, labelPolicy, metadata);
+        return new CommandNode<>(this, nodes);
     }
 
     private void checkAliases(String path) {

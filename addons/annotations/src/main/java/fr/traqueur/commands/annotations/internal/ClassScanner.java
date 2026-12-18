@@ -50,42 +50,56 @@ public final class ClassScanner {
         Method execute = null;
         Map<List<String>, Method> subcommands = new TreeMap<>(Comparator.comparing(path -> String.join(" ", path)));
         for (Method method : methods) {
-            boolean executes = method.isAnnotationPresent(Execute.class);
+            checkRole(name, method);
+            if (method.isAnnotationPresent(Execute.class)) {
+                execute = execute(name, method, execute);
+            }
             Subcommand subcommand = method.getAnnotation(Subcommand.class);
-            if (method.isAnnotationPresent(Command.class)) {
-                throw AnnotationError.of(name, method, "@Command is on the class: a method of it is @Execute or @Subcommand");
-            }
-            if (executes && subcommand != null) {
-                throw AnnotationError.of(name, method, "a method is either @Execute or @Subcommand");
-            }
-            if (executes) {
-                if (execute != null) {
-                    throw AnnotationError.of(name, method, "the command already runs " + AnnotationError.describe(execute));
-                }
-                for (Class<? extends Annotation> annotation : COMMAND_LEVEL) {
-                    if (method.isAnnotationPresent(annotation)) {
-                        throw AnnotationError.of(name, method, "@" + annotation.getSimpleName()
-                                + " of the command goes on the class");
-                    }
-                }
-                execute = method;
-            }
             if (subcommand != null) {
-                List<String> path = path(subcommand.value(), name, method);
-                if (method.isAnnotationPresent(TakeOver.class)) {
-                    throw AnnotationError.of(name, method, "@TakeOver is for a root command");
-                }
-                Method previous = subcommands.put(path, method);
-                if (previous != null) {
-                    throw AnnotationError.of(name + " " + String.join(" ", path), method,
-                            "the subcommand is also run by " + AnnotationError.describe(previous));
-                }
+                addSubcommand(name, method, subcommand, subcommands);
             }
         }
         if (execute == null && subcommands.isEmpty()) {
             throw AnnotationError.of(name, type, "the command has neither an @Execute nor a @Subcommand method");
         }
         return new ScannedCommand(name, type, instance, execute, new LinkedHashMap<>(subcommands));
+    }
+
+    /** A method of a command class is its @Execute, a @Subcommand, or neither, but never a @Command. */
+    private static void checkRole(String name, Method method) {
+        if (method.isAnnotationPresent(Command.class)) {
+            throw AnnotationError.of(name, method, "@Command is on the class: a method of it is @Execute or @Subcommand");
+        }
+        if (method.isAnnotationPresent(Execute.class) && method.isAnnotationPresent(Subcommand.class)) {
+            throw AnnotationError.of(name, method, "a method is either @Execute or @Subcommand");
+        }
+    }
+
+    /** The @Execute method of a command: only one, and without the annotations that go on the class. */
+    private static Method execute(String name, Method method, Method previous) {
+        if (previous != null) {
+            throw AnnotationError.of(name, method, "the command already runs " + AnnotationError.describe(previous));
+        }
+        for (Class<? extends Annotation> annotation : COMMAND_LEVEL) {
+            if (method.isAnnotationPresent(annotation)) {
+                throw AnnotationError.of(name, method, "@" + annotation.getSimpleName() + " of the command goes on the class");
+            }
+        }
+        return method;
+    }
+
+    /** Adds a @Subcommand method under its path, which no other method runs. */
+    private static void addSubcommand(String name, Method method, Subcommand subcommand,
+                                      Map<List<String>, Method> subcommands) {
+        List<String> path = path(subcommand.value(), name, method);
+        if (method.isAnnotationPresent(TakeOver.class)) {
+            throw AnnotationError.of(name, method, "@TakeOver is for a root command");
+        }
+        Method previous = subcommands.put(path, method);
+        if (previous != null) {
+            throw AnnotationError.of(name + " " + String.join(" ", path), method,
+                    "the subcommand is also run by " + AnnotationError.describe(previous));
+        }
     }
 
     private static List<ScannedCommand> scanMethods(Class<?> type, Object instance, List<Method> methods) {
